@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estoque Mobile | Cadastrar princípio ativo</title>
+<meta name="theme-color" content="#1d4e89">
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f7f5;color:#1c2a24;padding-bottom:50px;}
+  input,button{font-family:inherit;}
+  .topo{background:#1d4e89;color:#fff;padding:20px 18px;}
+  .topo-in{max-width:760px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;}
+  .topo h1{font-size:21px;margin:0;}
+  .topo .sub{font-size:13.5px;margin-top:4px;color:#dbe6f3;}
+  .topo a{font-size:13.5px;background:#163d6c;border-radius:8px;padding:9px 12px;color:#fff;text-decoration:none;font-weight:600;}
+  .wrap{max-width:760px;margin:0 auto;padding:18px;display:flex;flex-direction:column;gap:16px;}
+  .aviso{background:#faeecd;color:#6e5500;border-radius:10px;padding:13px 15px;font-size:14.5px;font-weight:700;}
+  .ok{background:#d9e8e1;color:#0f3d2e;}
+  .card{background:#fff;border:1px solid #d3ddd8;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;}
+  .linha-topo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px;}
+  .nome{font-size:17px;font-weight:700;color:#0f3d2e;word-break:break-word;}
+  .meta{font-size:12.5px;color:#4f6158;}
+  .rotulo{font-size:13.5px;font-weight:600;color:#33433b;}
+  .entrada{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #9fb2a9;border-radius:10px;padding:8px;background:#fff;}
+  .chip{display:flex;align-items:center;gap:6px;background:#d9e8e1;color:#0f3d2e;border-radius:999px;padding:5px 6px 5px 12px;font-size:13.5px;font-weight:700;}
+  .chip button{all:unset;cursor:pointer;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:#bcd5c9;font-size:16px;line-height:1;}
+  .entrada input{flex:1;min-width:150px;border:0;outline:0;font-size:15px;padding:9px 6px;background:transparent;text-transform:uppercase;}
+  .btn-add{all:unset;cursor:pointer;background:#2e7d4f;color:#fff;font-size:14px;font-weight:700;border-radius:8px;padding:10px 14px;}
+  .previa{display:flex;flex-direction:column;gap:5px;}
+  .previa .barra{background:#d9e8e1;color:#0f3d2e;border-radius:6px;padding:8px 12px;font-size:13.5px;font-weight:700;}
+  .previa .item{font-size:12.5px;padding:7px 12px;color:#4f6158;background:#f4f7f5;border-radius:6px;}
+  .dica{font-size:12.5px;color:#4f6158;}
+  .acoes{display:flex;justify-content:flex-end;gap:10px;}
+  .btn{all:unset;cursor:pointer;background:#0f3d2e;color:#fff;font-size:15px;font-weight:700;border-radius:10px;padding:12px 22px;}
+  .btn[disabled]{background:#c9d3ce;color:#5d6d65;cursor:default;}
+  .btn-ex{background:#fff;color:#c0392b;border:1px solid #c0392b;}
+  .campo{border:1px solid #9fb2a9;border-radius:10px;padding:12px;font-size:15px;width:100%;}
+  .busca{border:1px solid #9fb2a9;border-radius:10px;padding:10px 12px;font-size:14px;min-width:200px;flex:1;}
+  .tab{display:grid;grid-template-columns:1fr 1fr;font-size:13.5px;border:1px solid #e1e8e4;border-radius:8px;overflow:hidden;}
+  .tab .th{background:#1d4e89;color:#fff;font-weight:700;padding:9px 12px;}
+  .tab .td{padding:9px 12px;border-top:1px solid #e1e8e4;cursor:pointer;word-break:break-word;}
+  .tab .td.z{background:#f7faf8;}
+  .tab .td.at{color:#0f3d2e;font-weight:600;}
+  .editor{grid-column:1 / -1;padding:14px;border-top:1px solid #e1e8e4;background:#fbfdfc;display:flex;flex-direction:column;gap:12px;}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f3d2e;color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90%;z-index:9;}
+  .toast.ruim{background:#c0392b;}
+  .toast.mostra{opacity:1;}
+</style>
+</head>
+<body>
+<div class="topo"><div class="topo-in">
+  <div><h1>Cadastrar princípio ativo</h1><div class="sub">O cadastro vale para todas as filiais</div></div>
+  <a href="conferencia_ativos.html">← Conferência de Estoque</a>
+</div></div>
+
+<div class="wrap">
+  <div id="msg-pendentes" class="aviso" style="display:none;"></div>
+  <div id="cards-pendentes" style="display:flex;flex-direction:column;gap:16px;"></div>
+
+  <div class="card">
+    <div class="rotulo" style="font-size:15px;">Senha de cadastro</div>
+    <input class="campo" type="password" id="senha" autocomplete="off" placeholder="Só quem tem a senha consegue cadastrar">
+    <div class="dica">Digite uma vez; fica guardada só enquanto esta página estiver aberta.</div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <div class="nome" id="titulo-cadastrados">Já cadastrados</div>
+      <input class="busca" type="search" id="busca" placeholder="Buscar produto ou ativo">
+    </div>
+    <div class="tab" id="tabela-cadastrados"></div>
+    <div class="dica">Toque num produto para corrigir os ativos ou excluir.</div>
+  </div>
+</div>
+<datalist id="lista-ativos"></datalist>
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = "https://wmgudywwvfzzsjjshezv.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtZ3VkeXd3dmZ6enNqanNoZXp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1NTcwMzEsImV4cCI6MjEwMjEzMzAzMX0.c6aeTOpeqOlcHjvZHmXXhya9VsWB-q1SR2oxiMEpO4s";
+const NOMES_LOJA = {
+  "001":"JSM Uberlândia","002":"JSM Depósito Aeroporto","003":"JSM Araguari",
+  "004":"JSM Capinópolis","005":"JSM Nova Ponte","010":"Setec Uberlândia",
+  "011":"Setec Araguari","012":"Setec Capinópolis","013":"Setec Nova Ponte"
+};
+function headers(){
+  return { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" };
+}
+
+// ============================================================
+// PRINCÍPIOS ATIVOS — núcleo compartilhado (igual na Conferência e no Cadastro)
+// Ordem de busca: tabela ativos_produto (pelo nome da marca) -> ativo digitado
+// no começo do nome / marcas conhecidas / ativos já cadastrados na tabela -> sem ativo
+// ============================================================
+const AT_DEFENSIVOS = ['HERBICIDAS','INSETICIDAS','FUNGICIDAS'];
+
+function atSemAcento(s){
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+}
+
+// grafias diferentes -> uma só (a escolhida é a que aparece nos relatórios)
+const AT_ALIAS = {
+  'ZETACIPERMETRINA':'ZETA-CIPERMETRINA','CYANTRANILIPROLE':'CIANTRANILIPROLE',
+  'FLUROXIPIR-METILICO':'FLUROXIPIR','LUFENURON':'LUFENUROM','DIQUATE':'DIQUAT',
+  'CLORATALONIL':'CLOROTALONIL','TEBUCONAZOLE':'TEBUCONAZOL','PROPICONAZOLE':'PROPICONAZOL',
+  'CARFENTRAZONA-ETILICA':'CARFENTRAZONA','ABAMECTIN':'ABAMECTINA'
+};
+// primeira palavra do nome -> ativo
+const AT_ATIVOS = {
+  '2,4D':'2,4-D','ACEFATO':'ACEFATO','ACETAMIPRIDO':'ACETAMIPRIDO','ATRAZINA':'ATRAZINA',
+  'BIFENTRINA':'BIFENTRINA','CARFENTRAZONA':'CARFENTRAZONA','CARFENTRAZONA-ETILICA':'CARFENTRAZONA',
+  'CIPERMETRINA':'CIPERMETRINA','CLETODIM':'CLETODIM','CLORANTRANILIPROLE':'CLORANTRANILIPROLE',
+  'CLORATALONIL':'CLOROTALONIL','CLOROTALONIL':'CLOROTALONIL','CLORFENAPIR':'CLORFENAPIR',
+  'CLORIMUROM':'CLORIMUROM','CLORPIRIFOS':'CLORPIRIFOS','DIFENOCONAZOL':'DIFENOCONAZOL',
+  'DIQUAT':'DIQUAT','DIQUATE':'DIQUAT','ETIPROLE':'ETIPROLE','FENPROPIDINA':'FENPROPIDINA',
+  'FIPRONIL':'FIPRONIL','FLUAZINAM':'FLUAZINAM','FLUMIOXAZINA':'FLUMIOXAZINA','GLIFOSATO':'GLIFOSATO',
+  'GLUFOSINATO':'GLUFOSINATO','HALOXIFOPE':'HALOXIFOPE','IMAZETAPIR':'IMAZETAPIR',
+  'IMIDACLOPRIDO':'IMIDACLOPRIDO','INDOXACARBE':'INDOXACARBE','LAMBDA-CIALOTRINA':'LAMBDA-CIALOTRINA',
+  'LUFENUROM':'LUFENURON','LUFENURON':'LUFENURON','MANCOZEBE':'MANCOZEBE','MESOTRIONA':'MESOTRIONA',
+  'METOMIL':'METOMIL','METSULFURON':'METSULFURON','PIRIPROXIFEN':'PIRIPROXIFEN','PROCIMIDONA':'PROCIMIDONA',
+  'PROPICONAZOL':'PROPICONAZOL','PROPICONAZOLE':'PROPICONAZOL','S-METOLACLORO':'S-METOLACLORO',
+  'TEBUCONAZOLE':'TEBUCONAZOL','TIAFENACIL':'TIAFENACIL','TRICLOPIR':'TRICLOPIR',
+  'TIAMETOXAM':'TIAMETOXAM','DELTAMETRINA':'DELTAMETRINA','ZETACIPERMETRINA':'ZETA-CIPERMETRINA',
+  'CIANTRANILIPROLE':'CIANTRANILIPROLE','CYANTRANILIPROLE':'CIANTRANILIPROLE'
+};
+// marcas comerciais sem o ativo no nome (só as de ativo único)
+const AT_MARCAS = {
+  'ACTARA':'TIAMETOXAM','CRUISER':'TIAMETOXAM','DECIS':'DELTAMETRINA','REGLONE':'DIQUAT',
+  'PREMIO':'CLORANTRANILIPROLE','DUAL':'S-METOLACLORO','MUSTANG':'ZETA-CIPERMETRINA',
+  'VERTIMEC':'ABAMECTINA','FORTENZA':'CIANTRANILIPROLE','VERIMARK':'CIANTRANILIPROLE',
+  'TOPIK':'CLODINAFOPE','GESAPRIM':'ATRAZINA'
+};
+// fertilizantes, biológicos, adjuvantes e afins (não têm princípio ativo)
+const AT_OUTROS = /FERTILIZANTE|^INOC\b|INOCULANTE|BIOLOGIC|^REG\. DE CRESCIMENTO|^BORO\b|^CONCENTRAT\b|^NITRON\b|^NITAMIN\b|^WETCIT\b|ADJUVANTE/;
+
+const AT = { tabela: {}, aprendidos: {}, linhas: [] };
+
+function atCanon(a){
+  a = atSemAcento(a);
+  return AT_ALIAS[a] || a;
+}
+
+// nome sem embalagem "(4X5L)" no final e sem "- 840" / "- BART- 123"
+function atBaseNome(n){
+  return atSemAcento(n)
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/\s*-\s*\d+.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function atTextoAtivos(lista){
+  return lista.slice().sort((a, b) => a.localeCompare(b, 'pt-BR')).join(' + ');
+}
+
+// recebe as linhas da tabela ativos_produto: [{nome_base, ativos}]
+function atCarregar(linhas){
+  AT.linhas = linhas || [];
+  AT.tabela = {};
+  AT.aprendidos = {};
+  AT.linhas.forEach(l => {
+    const chave = atBaseNome(l.nome_base);
+    const lista = String(l.ativos || '').split('+').map(x => atCanon(x)).filter(Boolean);
+    if (!chave || !lista.length) return;
+    AT.tabela[chave] = [...new Set(lista)];
+    // ativo único cadastrado: qualquer produto que COMECE com esse ativo
+    // passa a ser reconhecido sozinho (ex.: "TOLPIRALATE OUTRA MARCA")
+    if (lista.length === 1){
+      const primeira = lista[0].split(' ')[0];
+      if (!AT_ATIVOS[primeira] && !AT_MARCAS[primeira]) AT.aprendidos[primeira] = lista[0];
+    }
+  });
+}
+
+async function atBuscarTabela(){
+  const url = `${SUPABASE_URL}/rest/v1/ativos_produto?select=nome_base,ativos&limit=5000`;
+  const resp = await fetch(url, { headers: headers() });
+  if (!resp.ok) throw new Error(await resp.text());
+  return resp.json();
+}
+
+// devolve {ativos:[...], fonte} ou null quando não identifica o ativo
+function atResolver(nome){
+  const base = atBaseNome(nome);
+  const tk = base.split(' ');
+  for (let k = 0; k <= 2 && k < tk.length; k++){
+    const t = AT.tabela[tk.slice(k).join(' ')];
+    if (t) return { ativos: t.slice(), fonte: k ? 'tabela (sem prefixo)' : 'tabela' };
+  }
+  const n = atSemAcento(nome);
+  if (!AT_OUTROS.test(n)){
+    const primeira = n.split(/\s+/)[0];
+    const a = AT_ATIVOS[primeira] || AT_MARCAS[primeira] || AT.aprendidos[primeira];
+    if (a) return { ativos: [atCanon(a)], fonte: 'nome' };
+  }
+  return null;
+}
+
+// classifica um produto para o relatório:
+//  tipo 'def'    -> defensivo (ativo = "A + B" ou 'A DEFINIR')
+//  tipo 'outros' -> todos os demais (fertilizantes, biológicos...)
+//  tipo 'sem'    -> sem dado de sub-grupo e sem ativo identificado
+function atClassificar(nome, sub, nomeAlt){
+  const s = atSemAcento(sub);
+  const r = atResolver(nome) || (nomeAlt ? atResolver(nomeAlt) : null);
+  const ativo = r ? atTextoAtivos(r.ativos) : null;
+  if (s){
+    if (AT_DEFENSIVOS.includes(s)) return { tipo: 'def', ativo: ativo || 'A DEFINIR' };
+    return { tipo: 'outros', ativo: null };
+  }
+  if (ativo) return { tipo: 'def', ativo };
+  return { tipo: 'sem', ativo: null };
+}
+
+// --- ligação entre nomes: o nome do estoque às vezes traz o ativo na frente
+// ("TERBUTILAZINA CLICK") e o da contagem não (ou o contrário). A chave ignora
+// pontuação e, se preciso, tenta sem 1 ou 2 palavras do começo. ---
+// tira "- 840" / "- BART- 123" / "- (ATIVO)" do final (igual ao nomeBaseProduto do app),
+// mas MANTÉM a embalagem "(4X5L)" — embalagens diferentes são produtos diferentes
+function atNomeSemCodigo(produto){
+  let d = String(produto || '').trim();
+  let mudou = true;
+  while (mudou){
+    mudou = false;
+    const a = d.replace(/\s*-\s*\([^)]*\)\s*$/, '');
+    const b = a.replace(/\s*-\s*(?:BART-\s*)?\d{2,4}\s*$/i, '');
+    if (b !== d){ d = b; mudou = true; }
+  }
+  return d.trim();
+}
+function atChave(nome){
+  return atSemAcento(atNomeSemCodigo(nome)).replace(/[^0-9A-Z]+/g, ' ').trim();
+}
+function atVariantes(nome){
+  const tk = atChave(nome).split(' ');
+  const out = [tk.join(' ')];
+  for (let k = 1; k <= 2 && k < tk.length; k++){
+    const v = tk.slice(k).join(' ');
+    // o que sobra precisa ter ao menos uma palavra de nome (não só a embalagem "4X5L")
+    if (tk.slice(k).some(t => !/^\d+(X\d+)?[A-Z]{0,3}$/.test(t))) out.push(v);
+  }
+  return out;
+}
+// linhas de estoque_fisico -> índice {exato, variantes}
+function atIndiceEstoque(linhas){
+  const exato = new Map(), variante = new Map();
+  (linhas || []).forEach(e => {
+    const vs = atVariantes(e.produto);
+    const pos = Number(e.quantidade) > 0;
+    vs.forEach((v, i) => {
+      const chave = `${e.loja || ''}||${v}`;
+      const alvo = i === 0 ? exato : variante;
+      const atual = alvo.get(chave);
+      if (atual){
+        atual.pos = atual.pos || pos;
+        if (!atual.sub && e.subgrupo) atual.sub = e.subgrupo;
+      } else {
+        alvo.set(chave, { pos, sub: e.subgrupo || null, nome: e.produto });
+      }
+    });
+  });
+  return { exato, variante };
+}
+// acha a linha do estoque de um produto contado
+function atAcharEstoque(indice, loja, produto){
+  const vs = atVariantes(produto);
+  for (const v of vs){ const x = indice.exato.get(`${loja}||${v}`); if (x) return x; }
+  for (const v of vs){ const x = indice.variante.get(`${loja}||${v}`); if (x) return x; }
+  return null;
+}
+
+// busca páginas de 1000 (4 ao mesmo tempo). Se a coluna subgrupo ainda não
+// existir no banco, repete sem ela (o relatório cai em "SEM CATEGORIA")
+async function atBuscarEstoque(filtroLoja){
+  const tamanho = 1000, paralelas = 4, maxPaginas = 40;
+  async function varrer(colunas){
+    const todos = [];
+    for (let ini = 0; ini < maxPaginas; ini += paralelas){
+      const paginas = [];
+      for (let i = ini; i < ini + paralelas; i++){
+        const url = `${SUPABASE_URL}/rest/v1/estoque_fisico?select=${colunas}${filtroLoja ? `&loja=eq.${filtroLoja}` : ''}&order=loja,produto&limit=${tamanho}&offset=${i * tamanho}`;
+        paginas.push(fetch(url, { headers: headers() }).then(async r => {
+          if (!r.ok) throw new Error(await r.text());
+          return r.json();
+        }));
+      }
+      const resultados = await Promise.all(paginas);
+      let acabou = false;
+      resultados.forEach(lote => { todos.push(...lote); if (lote.length < tamanho) acabou = true; });
+      if (acabou) break;
+    }
+    return todos;
+  }
+  try { return await varrer('loja,produto,unidade,quantidade,subgrupo'); }
+  catch(e){ console.warn('subgrupo indisponível, seguindo sem ele', e); return varrer('loja,produto,unidade,quantidade'); }
+}
+
+// tabela de ativos + estoque (com sub-grupo) de uma vez
+async function atPrepararDados(filtroLoja){
+  let aviso = '';
+  try { atCarregar(await atBuscarTabela()); }
+  catch(e){ console.warn('tabela de ativos indisponível', e); atCarregar([]); aviso = 'Não consegui ler a tabela de princípios ativos; produtos com mais de um ativo podem sair em "A DEFINIR".'; }
+  const estoque = await atBuscarEstoque(filtroLoja);
+  return { estoque, indice: atIndiceEstoque(estoque), aviso };
+}
+
+const AT_COR_VALIDADE = { vencido:[192,57,43], esteAno:[138,109,0], proximoAno:[29,78,137] };
+const AT_VERDE_ESCURO = [15,61,46], AT_VERDE_CLARO = [217,232,225], AT_AMBAR = [250,238,205], AT_AMBAR_TXT = [110,85,0];
+
+function atItens(n){ return `${n} ${n === 1 ? 'item' : 'itens'}`; }
+
+// Gera o PDF repetidas vezes até nenhuma barra de título ficar sozinha no
+// fim de uma página (a barra e a primeira linha dela sempre juntas).
+// montar(esp) -> {doc, info, meta}; esp = alturas de "espaçadores" por barra
+function atMontarSemTituloOrfao(montar, maxPassos){
+  let esp = {}, res;
+  for (let p = 0; p < (maxPassos || 14); p++){
+    res = montar(esp);
+    const novo = Object.assign({}, esp);
+    let mudou = false;
+    // 1) espaçador que ficou velho (não chega mais até o fim da página, ou não
+    //    coube e foi parar no topo da seguinte): tira
+    res.meta.forEach((m, i) => {
+      if (m.t !== 'esp') return;
+      const a = res.info[i], antes = res.info[i - 1];
+      if (!a) return;
+      const sobrou = a.fundo - (a.y + (esp[m.k] || 0));
+      if ((antes && a.page > antes.page) || sobrou > 1.5){ delete novo[m.k]; mudou = true; }
+    });
+    // 2) barra no fim da página com a primeira linha de verdade na seguinte: empurra a barra
+    if (!mudou){
+      res.meta.forEach((m, i) => {
+        if (m.t !== 'bar') return;
+        let j = i + 1;
+        while (res.meta[j] && res.meta[j].t === 'esp') j++;
+        const a = res.info[i], b = res.info[j];
+        if (!a || !b || b.page <= a.page) return;
+        novo[m.k] = (esp[m.k] || 0) + Math.max(1, a.fundo - a.y - 0.3);
+        mudou = true;
+      });
+    }
+    if (!mudou) break;
+    esp = novo;
+  }
+  return res;
+}
+
+// linha-espaçador (branca, sem borda) usada pela função acima
+function atLinhaEspacador(colunas, altura){
+  return [{ content: '', colSpan: colunas, styles: { minCellHeight: altura, cellPadding: 0, fillColor: [255,255,255], lineWidth: 0, lineColor: [255,255,255] } }];
+}
+
+
+
+// ---------- tela ----------
+const elSenha = document.getElementById('senha');
+try { elSenha.value = sessionStorage.getItem('senha_ativos') || ''; } catch(e){}
+elSenha.addEventListener('input', () => { try { sessionStorage.setItem('senha_ativos', elSenha.value); } catch(e){} });
+
+function toast(texto, ruim){
+  const t = document.getElementById('toast');
+  t.textContent = texto; t.className = 'toast mostra' + (ruim ? ' ruim' : '');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.className = 'toast', 3500);
+}
+
+async function chamarRpc(nome, corpo){
+  const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nome}`, { method: 'POST', headers: headers(), body: JSON.stringify(corpo) });
+  if (!resp.ok){
+    let msg = 'Erro ao salvar.';
+    try { const j = await resp.json(); if (j && j.message) msg = j.message; } catch(e){}
+    throw new Error(msg);
+  }
+}
+
+// editor de chips: ativos iniciais -> {el, obterAtivos, aoMudar}
+function criarEditor(iniciais, aoMudar){
+  let ativos = (iniciais || []).slice();
+  const el = document.createElement('div');
+  el.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
+  const rot = document.createElement('div'); rot.className = 'rotulo'; rot.textContent = 'Princípios ativos';
+  const caixa = document.createElement('div'); caixa.className = 'entrada';
+  const entrada = document.createElement('input');
+  entrada.type = 'text'; entrada.placeholder = 'Digite o ativo'; entrada.setAttribute('list', 'lista-ativos');
+  entrada.autocomplete = 'off'; entrada.autocapitalize = 'characters';
+  const btnAdd = document.createElement('button'); btnAdd.type = 'button'; btnAdd.className = 'btn-add'; btnAdd.textContent = 'Adicionar';
+  const dica = document.createElement('div'); dica.className = 'dica';
+  dica.textContent = 'Para mais de um ativo, adicione um de cada vez. A ordem alfabética é automática.';
+  el.append(rot, caixa, dica);
+
+  function desenhar(){
+    caixa.innerHTML = '';
+    ativos.forEach((a, i) => {
+      const chip = document.createElement('div'); chip.className = 'chip';
+      chip.append(document.createTextNode(a));
+      const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Remover ' + a);
+      x.onclick = () => { ativos.splice(i, 1); desenhar(); };
+      chip.append(x); caixa.append(chip);
+    });
+    caixa.append(entrada, btnAdd);
+    aoMudar && aoMudar(ativos.slice());
+  }
+  function adicionar(){
+    // aceita "A + B" digitado de uma vez
+    String(entrada.value || '').split('+').map(t => atCanon(t)).filter(Boolean).forEach(a => { if (!ativos.includes(a)) ativos.push(a); });
+    entrada.value = '';
+    ativos.sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    desenhar(); entrada.focus();
+  }
+  btnAdd.onclick = adicionar;
+  entrada.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); adicionar(); } });
+  desenhar();
+  return { el, lista: () => ativos.slice(), obterAtivos: () => {
+    // se sobrou texto digitado e não tocou em Adicionar, já conta
+    if (entrada.value.trim()) adicionar();
+    return ativos.slice();
+  }, temAtivos: () => ativos.length > 0 || !!entrada.value.trim(), entrada };
+}
+
+function previa(nome, ativos){
+  const d = document.createElement('div'); d.className = 'previa';
+  const t = document.createElement('div'); t.className = 'dica'; t.textContent = 'Como vai aparecer no relatório';
+  const b = document.createElement('div'); b.className = 'barra'; b.textContent = (ativos.length ? atTextoAtivos(ativos) : '—') + '   (1 item)';
+  const i = document.createElement('div'); i.className = 'item'; i.textContent = nome;
+  d.append(t, b, i);
+  return { el: d, atualizar: (a) => { b.textContent = (a.length ? atTextoAtivos(a) : '—') + '   (1 item)'; } };
+}
+
+async function salvar(nome, ativos, btn){
+  const senha = elSenha.value;
+  if (!senha){ toast('Digite a senha de cadastro (campo mais abaixo).', true); elSenha.focus(); elSenha.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
+  btn.disabled = true; const txt = btn.textContent; btn.textContent = 'Salvando...';
+  try {
+    await chamarRpc('cadastrar_ativo', { p_senha: senha, p_nome_base: nome, p_ativos: atTextoAtivos(ativos) });
+    toast('Salvo: ' + nome);
+    return true;
+  } catch(e){
+    toast(e.message, true);
+    return false;
+  } finally { btn.disabled = false; btn.textContent = txt; }
+}
+
+let ESTOQUE = [];
+async function carregar(){
+  const prep = await atPrepararDados('');
+  ESTOQUE = prep.estoque;
+  if (prep.aviso) toast(prep.aviso, true);
+  desenharPendentes();
+  desenharCadastrados();
+  // sugestões de ativos
+  const todos = new Set([...Object.values(AT_ATIVOS), ...Object.values(AT_MARCAS)].map(atCanon));
+  AT.linhas.forEach(l => String(l.ativos).split('+').forEach(a => todos.add(atCanon(a))));
+  document.getElementById('lista-ativos').innerHTML = [...todos].filter(Boolean).sort().map(a => `<option value="${a.replace(/"/g, '&quot;')}">`).join('');
+}
+
+function desenharPendentes(){
+  const caixa = document.getElementById('cards-pendentes');
+  const msg = document.getElementById('msg-pendentes');
+  caixa.innerHTML = '';
+  const mapa = new Map();
+  let temSub = false;
+  ESTOQUE.forEach(e => {
+    if (e.subgrupo) temSub = true;
+    if (!e.subgrupo || !(Number(e.quantidade) > 0)) return;
+    const c = atClassificar(e.produto, e.subgrupo);
+    if (c.tipo !== 'def' || c.ativo !== 'A DEFINIR') return;
+    const base = atBaseNome(e.produto);
+    if (!mapa.has(base)) mapa.set(base, { base, lojas: new Set(), embal: new Set() });
+    const m = mapa.get(base);
+    m.lojas.add(`${NOMES_LOJA[e.loja] || e.loja} (${e.loja})`);
+    const emb = String(e.produto).match(/\(([^)]*)\)\s*$/);
+    if (emb) m.embal.add(emb[1]);
+  });
+  msg.style.display = 'block';
+  if (!temSub){
+    msg.className = 'aviso';
+    msg.textContent = 'Ainda não há sub-grupo importado do Siagri; assim que o estoque for importado, os produtos sem ativo aparecem aqui.';
+    return;
+  }
+  if (!mapa.size){
+    msg.className = 'aviso ok';
+    msg.textContent = 'Nenhum produto sem princípio ativo no último estoque importado.';
+    return;
+  }
+  msg.className = 'aviso';
+  msg.textContent = `${mapa.size} produto${mapa.size === 1 ? '' : 's'} sem princípio ativo no último estoque importado`;
+  [...mapa.values()].sort((a, b) => a.base.localeCompare(b.base, 'pt-BR')).forEach(m => {
+    const card = document.createElement('div'); card.className = 'card';
+    const topo = document.createElement('div'); topo.className = 'linha-topo';
+    const n = document.createElement('div'); n.className = 'nome'; n.textContent = m.base;
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = 'Visto em: ' + [...m.lojas].join(', ') + (m.embal.size ? ' · embalagem ' + [...m.embal].join(', ') : '');
+    topo.append(n, meta);
+    const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'Salvar'; btn.disabled = true;
+    const pv = previa(m.base, []);
+    const ed = criarEditor([], (a) => { pv.atualizar(a); btn.disabled = !a.length; });
+    const acoes = document.createElement('div'); acoes.className = 'acoes'; acoes.append(btn);
+    btn.onclick = async () => {
+      const a = ed.obterAtivos(); if (!a.length) return;
+      if (await salvar(m.base, a, btn)) await carregar();
+    };
+    card.append(topo, ed.el, pv.el, acoes);
+    caixa.append(card);
+  });
+}
+
+function desenharCadastrados(){
+  const alvo = document.getElementById('tabela-cadastrados');
+  const termo = atSemAcento(document.getElementById('busca').value);
+  const linhas = AT.linhas.slice().sort((a, b) => a.nome_base.localeCompare(b.nome_base, 'pt-BR'));
+  document.getElementById('titulo-cadastrados').textContent = `Já cadastrados (${linhas.length})`;
+  alvo.innerHTML = '';
+  ['Produto', 'Princípios ativos'].forEach(t => { const h = document.createElement('div'); h.className = 'th'; h.textContent = t; alvo.append(h); });
+  let k = 0;
+  linhas.filter(l => !termo || atSemAcento(l.nome_base).includes(termo) || atSemAcento(l.ativos).includes(termo)).forEach(l => {
+    const z = (k++ % 2) ? ' z' : '';
+    const c1 = document.createElement('div'); c1.className = 'td' + z; c1.textContent = l.nome_base;
+    const c2 = document.createElement('div'); c2.className = 'td at' + z; c2.textContent = l.ativos;
+    const abrir = () => abrirEditorLinha(l, c2);
+    c1.onclick = abrir; c2.onclick = abrir;
+    alvo.append(c1, c2);
+  });
+}
+
+function abrirEditorLinha(l, depoisDe){
+  const existente = document.getElementById('editor-aberto');
+  if (existente){ const mesmo = existente.dataset.nome === l.nome_base; existente.remove(); if (mesmo) return; }
+  const box = document.createElement('div'); box.className = 'editor'; box.id = 'editor-aberto'; box.dataset.nome = l.nome_base;
+  const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'Salvar';
+  const btnEx = document.createElement('button'); btnEx.className = 'btn btn-ex'; btnEx.textContent = 'Excluir';
+  const pv = previa(l.nome_base, String(l.ativos).split('+').map(atCanon));
+  const ed = criarEditor(String(l.ativos).split('+').map(x => atCanon(x)).filter(Boolean), (a) => { pv.atualizar(a); btn.disabled = !a.length; });
+  const t = document.createElement('div'); t.className = 'nome'; t.textContent = l.nome_base;
+  const acoes = document.createElement('div'); acoes.className = 'acoes'; acoes.append(btnEx, btn);
+  btn.onclick = async () => { const a = ed.obterAtivos(); if (a.length && await salvar(l.nome_base, a, btn)) await carregar(); };
+  btnEx.onclick = async () => {
+    if (!elSenha.value){ toast('Digite a senha de cadastro (campo mais abaixo).', true); elSenha.focus(); return; }
+    if (!confirm(`Excluir o cadastro de "${l.nome_base}"?`)) return;
+    try { await chamarRpc('excluir_ativo', { p_senha: elSenha.value, p_nome_base: l.nome_base }); toast('Excluído: ' + l.nome_base); await carregar(); }
+    catch(e){ toast(e.message, true); }
+  };
+  box.append(t, ed.el, pv.el, acoes);
+  // o editor entra logo depois da linha tocada (ocupa a largura toda da grade)
+  depoisDe.after(box);
+}
+
+document.getElementById('busca').addEventListener('input', desenharCadastrados);
+carregar().catch(e => { console.error(e); toast('Não consegui carregar os dados. Verifique a internet e abra de novo.', true); });
+</script>
+</body>
+</html>
