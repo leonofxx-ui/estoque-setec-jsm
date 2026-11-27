@@ -1,0 +1,2178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Estoque Mobile | Conferência de Estoque</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<link rel="apple-touch-icon" href="conferencia-180.png">
+<link rel="manifest" href="manifest-conferencia.json">
+<meta name="theme-color" content="#0f3d2e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --verde-escuro:#0f3d2e;
+    --verde:#1b5e42;
+    --dourado:#c9a227;
+    --dourado-claro:#e6c862;
+    --bg:#f4f6f5;
+    --card:#ffffff;
+    --texto:#1c2b24;
+    --texto-suave:#5b6b63;
+    --vermelho:#c0392b;
+    --verde-ok:#2e7d4f;
+    --borda:#e1e6e3;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Manrope',sans-serif; background:var(--bg); color:var(--texto);
+    padding-bottom:40px;
+  }
+  header{
+    background:linear-gradient(135deg,var(--verde-escuro),var(--verde));
+    padding:22px 18px 26px; color:#fff;
+    border-bottom:3px solid var(--dourado);
+  }
+  header .topo{display:flex; align-items:center; gap:12px;}
+  header .badge{
+    background:#fff; border-radius:14px; padding:6px 12px; display:flex;
+    align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(0,0,0,.15);
+  }
+  header .badge img{height:36px; display:block;}
+  header h1{margin:10px 0 1px; font-size:20px; font-weight:800; letter-spacing:-.2px;}
+  header p{margin:0; font-size:12.5px; color:var(--dourado-claro); font-weight:600;}
+  header .tagline{margin:2px 0 0; font-size:10.5px; color:rgba(255,255,255,.55); font-weight:500; letter-spacing:.3px;}
+  .atualizado{
+    text-align:center; font-size:11.5px; color:var(--texto-suave); margin:10px 0 -2px;
+  }
+  .resumo-dia{
+    display:none; background:linear-gradient(135deg,var(--verde-escuro),var(--verde));
+    color:#fff; border-radius:14px; padding:12px 16px; margin:12px 0 -2px;
+    font-size:13px; font-weight:700; text-align:center;
+    box-shadow:0 6px 16px rgba(15,61,46,.2);
+  }
+  .resumo-dia b{color:var(--dourado-claro); font-size:15px;}
+  mark{background:var(--dourado-claro); color:var(--verde-escuro); border-radius:3px; padding:0 1px;}
+
+  .container{max-width:640px; margin:-14px auto 0; padding:0 14px;}
+
+  .card{
+    background:var(--card); border-radius:18px; padding:20px;
+    box-shadow:0 8px 24px rgba(15,61,46,.07); margin-bottom:16px;
+    border:1px solid var(--borda);
+  }
+  .card h2{
+    font-size:14px; margin:0 0 14px; color:var(--verde-escuro); font-weight:800;
+    text-transform:uppercase; letter-spacing:.6px;
+  }
+
+  label{display:block; font-size:12.5px; font-weight:700; color:var(--texto-suave); margin:10px 0 4px;}
+  input,select{
+    width:100%; padding:11px 12px; border-radius:10px; border:1.5px solid var(--borda);
+    font-family:inherit; font-size:14.5px; background:#fbfcfb; color:var(--texto);
+  }
+  input:focus,select:focus{outline:none; border-color:var(--verde);}
+
+  .linha2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+
+  #resultado-busca{
+    max-height:180px; overflow-y:auto; border-radius:10px; margin-top:4px;
+    display:none; border:1.5px solid var(--borda); background:#fff;
+  }
+  #resultado-busca div{padding:10px 12px; font-size:13.5px; cursor:pointer; border-bottom:1px solid var(--borda);}
+  #resultado-busca div:hover{background:#f0f4f1;}
+  #resultado-busca div:last-child{border-bottom:none;}
+
+  .info-sistema{
+    display:flex; justify-content:space-between; align-items:center;
+    background:#f0f4f1; border-radius:10px; padding:10px 12px; margin-top:10px;
+    font-size:13.5px; display:none;
+  }
+  .info-sistema b{color:var(--verde-escuro);}
+
+  .diferenca-box{
+    margin-top:10px; padding:12px; border-radius:10px; text-align:center;
+    font-weight:800; font-size:15px; display:none;
+  }
+  .diferenca-ok{background:#e6f4ea; color:var(--verde-ok);}
+  .diferenca-neg{background:#fdecea; color:var(--vermelho);}
+  .diferenca-pos{background:#fff6e0; color:#8a6d00;}
+
+  button{
+    width:100%; padding:13px; border:none; border-radius:12px; font-family:inherit;
+    font-weight:800; font-size:14.5px; cursor:pointer; margin-top:14px;
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  button:active{transform:scale(.98);}
+  .btn-salvar{background:var(--verde-escuro); color:#fff; box-shadow:0 4px 12px rgba(15,61,46,.25);}
+  .btn-salvar:disabled{background:#9fb3ab; cursor:not-allowed; box-shadow:none;}
+  .btn-whats{background:#25d366; color:#fff; box-shadow:0 4px 12px rgba(37,211,102,.3);}
+  .btn-vencidos{background:var(--vermelho); color:#fff; box-shadow:0 4px 12px rgba(192,57,43,.3);}
+  .btn-validades{background:#1d4e89; color:#fff; box-shadow:0 4px 12px rgba(29,78,137,.3);}
+  .btn-ativos{background:#fff8e1; color:#6e5500; border:1px solid #e6c862; box-shadow:none; font-size:13px; padding:11px 14px;}
+  .btn-pdf{background:var(--dourado); color:#3a2f00; box-shadow:0 4px 12px rgba(201,162,39,.3);}
+
+  .rec-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 0; border-bottom:1px solid var(--borda); font-size:13.5px;
+  }
+  .rec-item:last-child{border-bottom:none;}
+  .rec-item .rec-nome{font-weight:700; color:var(--texto);}
+  .rec-item .rec-meta{font-size:11.5px; color:var(--texto-suave); margin-top:2px;}
+  .rec-item .rec-count{
+    background:#fdecea; color:var(--vermelho); font-weight:800; font-size:13px;
+    padding:4px 10px; border-radius:20px; white-space:nowrap;
+  }
+
+  .filtros{display:flex; gap:8px; margin-bottom:12px;}
+  .filtros select{flex:1;}
+
+  .item-conf{
+    padding:12px 0; border-bottom:1px solid var(--borda); font-size:13.5px;
+  }
+  .item-conf:last-child{border-bottom:none;}
+  .item-conf .topo-item{display:flex; justify-content:space-between; font-weight:700; color:var(--verde-escuro);}
+  .item-conf .meta{color:var(--texto-suave); font-size:12px; margin-top:2px;}
+  .tag-dif{
+    display:inline-block; margin-top:6px; padding:3px 9px; border-radius:20px;
+    font-size:12px; font-weight:800;
+  }
+  .tag-ok{background:#e6f4ea; color:var(--verde-ok);}
+  .tag-falta{background:#fdecea; color:var(--vermelho);}
+  .tag-sobra{background:#fff6e0; color:#8a6d00;}
+
+#lista-conferencias{
+    max-height:420px;
+    overflow-y:auto;
+    padding-right:4px;
+  }
+  #lista-conferencias::-webkit-scrollbar{width:6px;}
+  #lista-conferencias::-webkit-scrollbar-thumb{background:var(--borda); border-radius:10px;}
+
+  .vazio{text-align:center; color:var(--texto-suave); font-size:13.5px; padding:20px 0;}
+  .loading{text-align:center; padding:14px; color:var(--texto-suave); font-size:13px;}
+  .check-confirmar{
+    display:flex; align-items:center; gap:7px; margin-top:14px; font-size:12.5px;
+    font-weight:600; color:var(--texto-suave); cursor:pointer;
+  }
+  .check-confirmar input{width:auto; margin:0;}
+
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(15,24,20,.6); z-index:999;
+    display:flex; align-items:flex-end; justify-content:center;
+  }
+  .modal-card{
+    background:#fff; border-radius:20px 20px 0 0; width:100%; max-width:640px;
+    max-height:80vh; display:flex; flex-direction:column; padding:20px;
+    box-shadow:0 -8px 30px rgba(0,0,0,.2);
+  }
+  .modal-card h3{
+    margin:0 0 4px; font-size:16px; color:var(--verde-escuro); font-weight:800;
+  }
+  .modal-card .modal-sub{font-size:12.5px; color:var(--texto-suave); margin:0 0 12px;}
+  .modal-lista{overflow-y:auto; flex:1; border-top:1px solid var(--borda); margin-bottom:14px;}
+  .modal-item{
+    padding:10px 0; border-bottom:1px solid var(--borda); font-size:13.5px;
+    display:flex; justify-content:space-between;
+  }
+  .modal-item span{color:var(--texto-suave); font-size:12px;}
+  .modal-botoes{display:flex; gap:10px;}
+  .modal-botoes button{margin-top:0; flex:1;}
+  .modal-btn-voltar{background:var(--verde-escuro); color:#fff;}
+  .modal-btn-continuar{background:#f0f4f1; color:var(--texto-suave); box-shadow:none;}
+
+  .lote-linha{
+    background:#fff; border:1.5px solid var(--borda); border-radius:10px;
+    padding:10px 12px; margin-top:8px;
+  }
+  .lote-linha.tem-validade{border-color:var(--vermelho);}
+  .lote-campos{display:flex; gap:8px; align-items:flex-start;}
+  .lote-campos > div{flex:1; min-width:0;}
+  .lote-campos input{
+    min-width:0; height:42px; box-sizing:border-box;
+  }
+  .lote-qtd{-webkit-appearance:none; appearance:none;}
+  .lote-campos label{margin:0 0 4px;}
+  .lote-qtd, .lote-validade{height:42px; padding-top:0; padding-bottom:0;}
+  .lote-remover{height:42px; display:flex; align-items:center; justify-content:center;}
+  .lote-remover{
+    flex:0 0 auto; width:auto; margin:0; padding:9px 10px; background:#f0f4f1;
+    color:var(--texto-suave); box-shadow:none; border-radius:8px; font-size:13px;
+  }
+  .lote-add{
+    background:none; color:var(--verde); box-shadow:none; text-align:left;
+    padding:8px 0; margin-top:6px; font-weight:700; font-size:12.5px;
+  }
+  .lote-total{
+    background:#e6f4ea; border-radius:10px; padding:10px 12px; margin-top:10px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .lote-total .lbl{font-size:12.5px; color:var(--texto-suave); font-weight:700;}
+  .lote-total .val{font-size:17px; color:var(--verde-ok); font-weight:800;}
+  #resultado-busca .sep{
+    padding:8px 12px; font-size:11.5px; font-weight:700; color:var(--texto-suave);
+    background:#f4f6f5; cursor:default;
+  }
+  #resultado-busca .sep:hover{background:#f4f6f5;}
+  #resultado-busca .item-manual{color:var(--verde-escuro); font-weight:700;}
+  .tag-fora{
+    display:inline-block; margin-left:6px; padding:2px 8px; border-radius:20px;
+    background:#fff6e0; color:#8a6d00; font-size:11px; font-weight:800;
+  }
+  #toast-salvo{
+    position:fixed; left:50%; bottom:28px; z-index:9999;
+    transform:translate(-50%,20px); opacity:0; pointer-events:none;
+    background:#2e7d4f; color:#fff; border-radius:12px; padding:12px 18px;
+    box-shadow:0 6px 18px rgba(0,0,0,.25); text-align:center;
+    max-width:calc(100vw - 32px); transition:opacity .25s ease, transform .25s ease;
+  }
+  #toast-salvo.show{opacity:1; transform:translate(-50%,0);}
+  #toast-salvo .t1{font-size:15px; font-weight:800;}
+  #toast-salvo .t2{font-size:12.5px; opacity:.92; margin-top:2px;}
+</style>
+</head>
+<body>
+
+<div id="toast-salvo" role="status" aria-live="polite"></div>
+
+<header>
+  <div class="topo">
+    <div class="badge"><img src="logo.png" alt="Setec Agro"></div>
+    <div>
+      <h1>Estoque Mobile</h1>
+      <p>Setec / JSM</p>
+      <p class="tagline">Conferência de Estoque</p>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="atualizado" id="estoque-atualizado"></div>
+  <div class="resumo-dia" id="resumo-dia"></div>
+
+  <!-- FORMULÁRIO DE CONTAGEM -->
+  <div class="card">
+    <h2>Nova contagem</h2>
+
+    <label>Seu nome</label>
+    <select id="encarregado">
+      <option value="">Selecione seu nome</option>
+      <option value="Adelio">Adelio</option>
+      <option value="Bruno">Bruno</option>
+      <option value="Eldes">Eldes</option>
+      <option value="Indigo">Indigo</option>
+      <option value="Kaique">Kaique</option>
+      <option value="Leopoldo">Leopoldo</option>
+      <option value="Paulo">Paulo</option>
+      <option value="__outro__">Outro (digitar nome)</option>
+    </select>
+    <input type="text" id="encarregado-outro" placeholder="Digite seu nome" style="display:none; margin-top:8px;">
+
+    <label>Loja</label>
+    <select id="loja">
+      <option value="">Selecione a loja</option>
+      <option value="001">01 - JSM Uberlândia</option>
+      <option value="002">02 - JSM Depósito Aeroporto</option>
+      <option value="003">03 - JSM Araguari</option>
+      <option value="004">04 - JSM Capinópolis</option>
+      <option value="005">05 - JSM Nova Ponte</option>
+      <option value="010">10 - Setec Uberlândia</option>
+      <option value="011">11 - Setec Araguari</option>
+      <option value="012">12 - Setec Capinópolis</option>
+      <option value="013">13 - Setec Nova Ponte</option>
+    </select>
+
+    <label>Produto</label>
+    <input type="text" id="busca-produto" placeholder="Digite para buscar o produto..." autocomplete="off">
+    <div id="resultado-busca"></div>
+
+    <div class="info-sistema" id="info-sistema">
+      <span>Estoque no sistema:</span>
+      <b id="qtd-sistema">-</b>
+    </div>
+
+    <div id="box-unidade-manual" style="display:none;">
+      <label>Unidade do produto (fora do sistema)</label>
+      <select id="unidade-manual">
+        <option value="KG">KG</option>
+        <option value="LT">LT</option>
+        <option value="UN">UN</option>
+        <option value="PC">PC</option>
+        <option value="CX">CX</option>
+        <option value="SC">SC</option>
+        <option value="GL">GL</option>
+      </select>
+    </div>
+
+    <label>Quantidade contada</label>
+    <div id="lotes-container"></div>
+    <div class="lote-add" id="btn-add-lote">+ Adicionar outro lote (validade diferente)</div>
+    <div class="lote-total" id="lote-total-box" style="display:none;">
+      <span class="lbl">Total contado</span>
+      <span class="val" id="lote-total-valor">0</span>
+    </div>
+
+    <div class="diferenca-box" id="diferenca-box"></div>
+
+    <label class="check-confirmar">
+      <input type="checkbox" id="check-confirmar" checked>
+      Pedir confirmação antes de salvar
+    </label>
+
+    <button class="btn-salvar" id="btn-salvar" disabled>Salvar contagem</button>
+  </div>
+
+  <!-- PAINEL COMPARTILHADO -->
+  <div class="card">
+    <h2>Conferências recentes (todas)</h2>
+
+    <div class="filtros">
+      <select id="filtro-loja">
+        <option value="">Todas as lojas</option>
+        <option value="001">01 - JSM Uberlândia</option>
+        <option value="002">02 - JSM Depósito Aeroporto</option>
+        <option value="003">03 - JSM Araguari</option>
+        <option value="004">04 - JSM Capinópolis</option>
+        <option value="005">05 - JSM Nova Ponte</option>
+        <option value="010">10 - Setec Uberlândia</option>
+        <option value="011">11 - Setec Araguari</option>
+        <option value="012">12 - Setec Capinópolis</option>
+        <option value="013">13 - Setec Nova Ponte</option>
+      </select>
+      <select id="filtro-tipo">
+        <option value="">Todas</option>
+        <option value="divergente">Só divergências</option>
+        <option value="vencido">Só vencidos</option>
+      </select>
+    </div>
+
+    <div id="lista-conferencias"><div class="loading">Carregando...</div></div>
+
+    <button class="btn-pdf" id="btn-pdf">📄 Finalizar conferência (gerar PDF)</button>
+    <button class="btn-vencidos" id="btn-relatorio-vencidos" style="display:none;">⚠️ Relatório de Vencidos (gerar PDF)</button>
+    <button class="btn-validades" id="btn-relatorio-validades">🌎 Validades de todas as filiais (PDF)</button>
+    <button class="btn-ativos" id="btn-ativos-pendentes" style="display:none;">🧪 Ativos sem cadastro</button>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// Copie a MESMA URL e KEY já usadas no index.html (Estoque Mobile)
+// ============================================================
+const SUPABASE_URL = "https://wmgudywwvfzzsjjshezv.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtZ3VkeXd3dmZ6enNqanNoZXp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1NTcwMzEsImV4cCI6MjEwMjEzMzAzMX0.c6aeTOpeqOlcHjvZHmXXhya9VsWB-q1SR2oxiMEpO4s";
+
+const NOMES_LOJA = {
+  "001":"JSM Uberlândia","002":"JSM Depósito Aeroporto","003":"JSM Araguari",
+  "004":"JSM Capinópolis","005":"JSM Nova Ponte","010":"Setec Uberlândia",
+  "011":"Setec Araguari","012":"Setec Capinópolis","013":"Setec Nova Ponte"
+};
+
+function headers(){
+  return {
+    "apikey": SUPABASE_KEY,
+    "Authorization": `Bearer ${SUPABASE_KEY}`,
+    "Content-Type": "application/json"
+  };
+}
+
+// --- estado da contagem em andamento ---
+let produtoSelecionado = null; // {produto, unidade, quantidade}
+let debounceBusca = null;
+let contadorLotes = 0; // id incremental só pra identificar as linhas de lote na tela
+
+// "finalizada" agora é persistido no localStorage por loja+dia, então
+// sobrevive a F5 / fechar e abrir o navegador de novo (antes era só uma
+// variável em memória, que resetava sozinha ao recarregar a página)
+function chaveFinalizada(loja){
+  const hoje = new Date();
+  const dataStr = `${hoje.getFullYear()}-${hoje.getMonth()+1}-${hoje.getDate()}`;
+  return `conf_finalizada_${loja}_${dataStr}`;
+}
+function estaFinalizada(loja){
+  if (!loja) return false;
+  return localStorage.getItem(chaveFinalizada(loja)) === 'true';
+}
+function marcarFinalizada(loja){
+  localStorage.setItem(chaveFinalizada(loja), 'true');
+}
+function desmarcarFinalizada(loja){
+  localStorage.removeItem(chaveFinalizada(loja));
+}
+
+// lembrar nome do encarregado
+const inputEncarregado = document.getElementById('encarregado');
+const inputEncarregadoOutro = document.getElementById('encarregado-outro');
+
+function getNomeEncarregado(){
+  if (inputEncarregado.value === '__outro__') return inputEncarregadoOutro.value.trim();
+  return inputEncarregado.value;
+}
+
+const nomeSalvo = localStorage.getItem('conf_encarregado') || '';
+const opcoesConhecidas = ['Adelio','Bruno','Eldes','Indigo','Kaique','Leopoldo','Paulo'];
+if (nomeSalvo && opcoesConhecidas.includes(nomeSalvo)){
+  inputEncarregado.value = nomeSalvo;
+} else if (nomeSalvo){
+  inputEncarregado.value = '__outro__';
+  inputEncarregadoOutro.value = nomeSalvo;
+  inputEncarregadoOutro.style.display = 'block';
+}
+
+inputEncarregado.addEventListener('change', () => {
+  inputEncarregadoOutro.style.display = inputEncarregado.value === '__outro__' ? 'block' : 'none';
+  localStorage.setItem('conf_encarregado', getNomeEncarregado());
+  validarFormulario();
+});
+inputEncarregadoOutro.addEventListener('input', () => {
+  localStorage.setItem('conf_encarregado', getNomeEncarregado());
+  validarFormulario();
+});
+
+const selectLoja = document.getElementById('loja');
+selectLoja.value = localStorage.getItem('conf_loja') || '';
+selectLoja.addEventListener('change', () => {
+  localStorage.setItem('conf_loja', selectLoja.value);
+  document.getElementById('busca-produto').value = '';
+  document.getElementById('resultado-busca').style.display = 'none';
+  produtoSelecionado = null;
+  esconderInfoSistema();
+  validarFormulario();
+  atualizarResumoDia();
+  mostrarUltimaAtualizacao(selectLoja.value);
+
+  // acompanha a loja escolhida pra conferência no filtro do painel de baixo
+  const filtroLoja = document.getElementById('filtro-loja');
+  if (filtroLoja.value !== selectLoja.value){
+    filtroLoja.value = selectLoja.value;
+    carregarConferencias();
+  }
+});
+
+// lembrar preferência de pedir confirmação antes de salvar
+const checkConfirmar = document.getElementById('check-confirmar');
+checkConfirmar.checked = localStorage.getItem('conf_pedir_confirmacao') !== 'false';
+checkConfirmar.addEventListener('change', () => {
+  localStorage.setItem('conf_pedir_confirmacao', checkConfirmar.checked);
+});
+
+// ============================================================
+// LOTES (quantidade + validade) — permite dividir a contagem de um
+// mesmo produto em partes com validades diferentes (ex: 75 sem validade
+// vencida + 25 vencidos numa data específica), sem precisar lançar o
+// volume inteiro como se fosse tudo da mesma validade.
+// ============================================================
+function criarLinhaLote(validadeInicial = ''){
+  contadorLotes++;
+  const id = contadorLotes;
+  const div = document.createElement('div');
+  div.className = 'lote-linha';
+  div.dataset.loteId = id;
+  div.innerHTML = `
+    <div class="lote-campos">
+      <div>
+        <label>Quantidade</label>
+        <input type="number" step="0.01" class="lote-qtd" placeholder="0">
+      </div>
+      <div>
+        <label>Validade (opcional)</label>
+        <input type="date" class="lote-validade" value="${validadeInicial}">
+      </div>
+      <button type="button" class="lote-remover" style="display:none;">✕</button>
+    </div>
+  `;
+  const inputQtd = div.querySelector('.lote-qtd');
+  const inputValidade = div.querySelector('.lote-validade');
+  const btnRemover = div.querySelector('.lote-remover');
+
+  inputQtd.addEventListener('input', () => { atualizarTotalLotes(); calcularDiferenca(); validarFormulario(); });
+  inputValidade.addEventListener('input', () => {
+    div.classList.toggle('tem-validade', !!inputValidade.value);
+  });
+  btnRemover.addEventListener('click', () => {
+    div.remove();
+    atualizarBotoesRemoverLote();
+    atualizarTotalLotes();
+    calcularDiferenca();
+    validarFormulario();
+  });
+
+  if (validadeInicial) div.classList.add('tem-validade');
+  return div;
+}
+
+function resetarLotes(validadeInicial = ''){
+  const container = document.getElementById('lotes-container');
+  container.innerHTML = '';
+  contadorLotes = 0;
+  container.appendChild(criarLinhaLote(validadeInicial));
+  atualizarBotoesRemoverLote();
+  atualizarTotalLotes();
+}
+
+function atualizarBotoesRemoverLote(){
+  const linhas = document.querySelectorAll('#lotes-container .lote-linha');
+  linhas.forEach(linha => {
+    linha.querySelector('.lote-remover').style.display = linhas.length > 1 ? 'block' : 'none';
+  });
+}
+
+function obterLotes(){
+  // retorna só os lotes com quantidade preenchida (> 0 ou número válido)
+  const linhas = document.querySelectorAll('#lotes-container .lote-linha');
+  const lotes = [];
+  linhas.forEach(linha => {
+    const qtdTexto = linha.querySelector('.lote-qtd').value;
+    const validade = linha.querySelector('.lote-validade').value || null;
+    if (qtdTexto !== ''){
+      const qtd = parseFloat(qtdTexto);
+      if (!isNaN(qtd)) lotes.push({ quantidade: qtd, validade });
+    }
+  });
+  return lotes;
+}
+
+function totalLotes(){
+  return obterLotes().reduce((soma, l) => soma + l.quantidade, 0);
+}
+
+function atualizarTotalLotes(){
+  const linhas = document.querySelectorAll('#lotes-container .lote-linha');
+  const total = totalLotes();
+  const box = document.getElementById('lote-total-box');
+  box.style.display = linhas.length > 1 ? 'flex' : 'none';
+  document.getElementById('lote-total-valor').textContent =
+    total.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+}
+
+document.getElementById('btn-add-lote').addEventListener('click', () => {
+  document.getElementById('lotes-container').appendChild(criarLinhaLote());
+  atualizarBotoesRemoverLote();
+  atualizarTotalLotes();
+});
+
+// --- busca de produto (autocomplete) ---
+const inputBusca = document.getElementById('busca-produto');
+const boxResultado = document.getElementById('resultado-busca');
+
+inputBusca.addEventListener('input', () => {
+  produtoSelecionado = null;
+  esconderInfoSistema();
+  validarFormulario();
+  clearTimeout(debounceBusca);
+  const termo = inputBusca.value.trim();
+  const loja = selectLoja.value;
+  if (!loja) { boxResultado.style.display='none'; return; }
+  if (termo.length < 2) { boxResultado.style.display='none'; return; }
+  debounceBusca = setTimeout(() => buscarProduto(termo, loja), 300);
+});
+
+// tira o sufixo de código/CST e o princípio ativo do final do nome, igual
+// ao que o estoque das lojas já faz (ex: "PRODUTO - 840 - (ATIVO)" -> "PRODUTO")
+function nomeBaseProduto(produto){
+  let d = String(produto || '').trim();
+  let mudou = true;
+  while (mudou){
+    mudou = false;
+    const a = d.replace(/\s*-\s*\([^)]*\)\s*$/, '');
+    const b = a.replace(/\s*-\s*(?:BART-\s*)?\d{2,4}\s*$/i, '');
+    if (b !== d){ d = b; mudou = true; }
+  }
+  return d.trim();
+}
+
+function destacarTermo(texto, termo){
+  if (!termo) return texto;
+  const escapado = termo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return texto.replace(new RegExp(`(${escapado})`, 'gi'), '<mark>$1</mark>');
+}
+
+async function buscarProduto(termo, loja){
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/estoque_fisico?loja=eq.${loja}&produto=ilike.*${encodeURIComponent(termo)}*&select=produto,unidade,quantidade&limit=15&order=produto`;
+    const resp = await fetch(url, { headers: headers() });
+    const dados = await resp.json();
+    if (!dados.length){
+      // não está no estoque dessa loja (ex: zerado no sistema, mas existe
+      // fisicamente). Procura o mesmo nome nas outras lojas pra reaproveitar
+      // nome e unidade, e sempre oferece a opção de usar o nome digitado.
+      let outras = [];
+      try {
+        const enc = encodeURIComponent(termo);
+        const filtro = `produto=ilike.*${enc}*`;
+        // procura o nome em todas as fontes que o sistema já tem: estoque das
+        // outras lojas, saldo geral (Consulta de Saldo), terceiros e contagens
+        // anteriores (um produto já contado antes tem nome e unidade salvos)
+        const fontes = [
+          `estoque_fisico?${filtro}&select=produto,unidade&limit=60&order=produto`,
+          `estoque?${filtro}&select=produto&limit=60&order=produto`,
+          `estoque_terceiros?${filtro}&select=produto,unidade&limit=60&order=produto`,
+          `conferencias?${filtro}&select=produto,unidade&limit=60&order=criado_em.desc`,
+        ];
+        const resultados = await Promise.all(fontes.map(f =>
+          fetch(`${SUPABASE_URL}/rest/v1/${f}`, { headers: headers() })
+            .then(r => r.json()).catch(() => [])
+        ));
+        const vistos = new Map();
+        resultados.forEach(lista => {
+          if (!Array.isArray(lista)) return;
+          lista.forEach(p => {
+            if (!p || !p.produto) return;
+            const nome = nomeBaseProduto(p.produto);
+            const chave = nome.toUpperCase();
+            const atual = vistos.get(chave);
+            if (!atual) vistos.set(chave, { produto: nome, unidade: p.unidade || '' });
+            else if (!atual.unidade && p.unidade) atual.unidade = p.unidade;
+          });
+        });
+        outras = [...vistos.values()].slice(0, 10);
+      } catch(e){ console.error(e); }
+
+      let html = '<div class="sep" style="color:#999;">Nenhum produto encontrado nessa loja (estoque zerado no sistema)</div>';
+      html += `<div class="item-manual" data-manual="1" data-termo="${encodeURIComponent(termo)}">➕ Contar “${termo.toUpperCase().replace(/</g,'&lt;')}” fora do sistema</div>`;
+      if (outras.length){
+        html += '<div class="sep">Produtos com esse nome no sistema — toque para contar aqui:</div>';
+        html += outras.map(p =>
+          `<div data-produto="${encodeURIComponent(p.produto)}" data-un="${p.unidade||''}" data-qtd="0" data-fora="1">${destacarTermo(p.produto, termo)}${p.unidade ? ` <span style="color:#999;">(${p.unidade})</span>` : ''}</div>`
+        ).join('');
+      }
+      boxResultado.innerHTML = html;
+      boxResultado.style.display = 'block';
+      return;
+    }
+    boxResultado.innerHTML = dados.map(p =>
+      `<div data-produto="${encodeURIComponent(p.produto)}" data-un="${p.unidade||''}" data-qtd="${p.quantidade}">${destacarTermo(p.produto, termo)} <span style="color:#999;">(${p.unidade||''})</span></div>`
+    ).join('');
+    boxResultado.style.display = 'block';
+  } catch(e){
+    console.error(e);
+  }
+}
+
+boxResultado.addEventListener('click', async (ev) => {
+  const alvoManual = ev.target.closest('div[data-manual]');
+  const alvo = alvoManual || ev.target.closest('div[data-produto]');
+  if (!alvo) return;
+
+  const boxUn = document.getElementById('box-unidade-manual');
+  const selUn = document.getElementById('unidade-manual');
+  let precisaUnidade = !!alvoManual;
+
+  if (alvoManual){
+    // produto que não existe no sistema dessa loja: estoque do sistema = 0
+    produtoSelecionado = {
+      produto: decodeURIComponent(alvo.dataset.termo).trim().toUpperCase(),
+      unidade: selUn.value,
+      quantidade: 0,
+      foraDoSistema: true
+    };
+  } else {
+    const semUnidade = alvo.dataset.fora === '1' && !alvo.dataset.un;
+    produtoSelecionado = {
+      produto: decodeURIComponent(alvo.dataset.produto),
+      unidade: semUnidade ? selUn.value : alvo.dataset.un,
+      quantidade: parseFloat(alvo.dataset.qtd),
+      foraDoSistema: alvo.dataset.fora === '1'
+    };
+    precisaUnidade = semUnidade;
+  }
+  inputBusca.value = produtoSelecionado.produto;
+  boxResultado.style.display = 'none';
+  mostrarInfoSistema(produtoSelecionado.quantidade);
+  // só pede a unidade quando o nome foi digitado na mão
+  boxUn.style.display = precisaUnidade ? 'block' : 'none';
+  if (produtoSelecionado.foraDoSistema){
+    document.getElementById('qtd-sistema').innerHTML = '0 <span class="tag-fora">fora do sistema</span>';
+  }
+
+  // se a última contagem desse produto nessa loja já está vencida, vence
+  // esse ano ou vence no ano seguinte, traz de volta os lotes inteiros
+  // dela (quantidade + validade de cada um) pra não precisar redigitar
+  // tudo de novo — produtos sem vencimento ou com validade mais distante
+  // começam do zero, normalmente
+  const lotesAnteriores = await buscarLotesAnterioresSeRelevantes(selectLoja.value, produtoSelecionado.produto);
+  if (lotesAnteriores && lotesAnteriores.length){
+    preencherLotesExistentes(lotesAnteriores);
+  } else {
+    resetarLotes('');
+  }
+
+  calcularDiferenca();
+  validarFormulario();
+});
+
+document.getElementById('unidade-manual').addEventListener('change', (ev) => {
+  if (produtoSelecionado && produtoSelecionado.foraDoSistema){
+    produtoSelecionado.unidade = ev.target.value;
+    calcularDiferenca();
+  }
+});
+
+async function buscarLotesAnterioresSeRelevantes(loja, produto){
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/conferencias?select=validade,lotes,quantidade_contada&loja=eq.${loja}&produto=eq.${encodeURIComponent(produto)}&order=criado_em.desc&limit=1`;
+    const resp = await fetch(url, { headers: headers() });
+    const dados = await resp.json();
+    if (!dados.length) return null;
+
+    const registro = dados[0];
+    const lotesEfetivos = (Array.isArray(registro.lotes) && registro.lotes.length)
+      ? registro.lotes
+      : (registro.validade ? [{ quantidade: registro.quantidade_contada, validade: registro.validade }] : []);
+    if (!lotesEfetivos.length) return null;
+
+    // "relevante" = já vencido, vence esse ano, ou vence no ano seguinte
+    // (calculado a partir do ano atual, então não precisa mexer aqui na
+    // virada do ano). Isso NÃO muda o que conta como "vencido" pros
+    // alertas/relatórios — só decide se vale a pena lembrar a validade
+    // sozinho na próxima contagem.
+    const anoAtual = new Date().getFullYear();
+    const temRelevante = lotesEfetivos.some(l => {
+      if (!l.validade) return false;
+      const anoValidade = new Date(l.validade + 'T00:00:00').getFullYear();
+      return anoValidade <= anoAtual + 1;
+    });
+
+    return temRelevante ? lotesEfetivos : null;
+  } catch(e){ /* silencioso, não é crítico — só não preenche sozinho */ }
+  return null;
+}
+
+function preencherLotesExistentes(lotes){
+  const container = document.getElementById('lotes-container');
+  container.innerHTML = '';
+  contadorLotes = 0;
+  lotes.forEach(l => {
+    const linha = criarLinhaLote(l.validade || '');
+    if (l.quantidade !== undefined && l.quantidade !== null){
+      linha.querySelector('.lote-qtd').value = l.quantidade;
+    }
+    container.appendChild(linha);
+  });
+  atualizarBotoesRemoverLote();
+  atualizarTotalLotes();
+}
+
+
+function mostrarInfoSistema(qtd){
+  document.getElementById('info-sistema').style.display = 'flex';
+  document.getElementById('qtd-sistema').textContent = qtd;
+}
+function esconderInfoSistema(){
+  document.getElementById('info-sistema').style.display = 'none';
+  document.getElementById('box-unidade-manual').style.display = 'none';
+  document.getElementById('diferenca-box').style.display = 'none';
+  document.getElementById('lotes-container').innerHTML = '';
+  document.getElementById('lote-total-box').style.display = 'none';
+}
+
+// --- diferença em tempo real (usa a SOMA de todos os lotes) ---
+function calcularDiferenca(){
+  const box = document.getElementById('diferenca-box');
+  const lotes = obterLotes();
+  if (!produtoSelecionado || !lotes.length){
+    box.style.display = 'none';
+    return;
+  }
+  const contada = totalLotes();
+  const dif = contada - produtoSelecionado.quantidade;
+  box.style.display = 'block';
+  if (dif === 0){
+    box.className = 'diferenca-box diferenca-ok';
+    box.textContent = 'Bateu certinho ✓';
+  } else if (dif < 0){
+    box.className = 'diferenca-box diferenca-neg';
+    box.textContent = `Faltam ${Math.abs(dif)} ${produtoSelecionado.unidade||''}`;
+  } else {
+    box.className = 'diferenca-box diferenca-pos';
+    box.textContent = `Sobram ${dif} ${produtoSelecionado.unidade||''}`;
+  }
+}
+
+function validarFormulario(){
+  const lotes = obterLotes();
+  const ok = getNomeEncarregado() && selectLoja.value &&
+             produtoSelecionado && lotes.length > 0;
+  document.getElementById('btn-salvar').disabled = !ok;
+}
+
+// --- aviso "✓ Contagem salva" ---
+let toastTimer = null;
+function mostrarToastSalvo(produto, total, unidade){
+  const el = document.getElementById('toast-salvo');
+  if (!el) return;
+  const qtd = Number(total).toLocaleString('pt-BR', {maximumFractionDigits: 3});
+  el.innerHTML = '';
+  const t1 = document.createElement('div'); t1.className = 't1'; t1.textContent = '✓ Contagem salva';
+  const t2 = document.createElement('div'); t2.className = 't2';
+  t2.textContent = `${produto} · ${qtd}${unidade ? ' ' + unidade : ''}`;
+  el.appendChild(t1); el.appendChild(t2);
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// --- salvar contagem ---
+document.getElementById('btn-salvar').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-salvar');
+  const lotes = obterLotes();
+  if (!lotes.length) return;
+
+  const totalContado = totalLotes();
+  // validade "representativa" do produto = a mais antiga entre os lotes
+  // preenchidos (se algum lote estiver vencido, o produto entra nos
+  // alertas de vencido normalmente)
+  const validadesPreenchidas = lotes.map(l => l.validade).filter(Boolean).sort();
+  const validadeRepresentativa = validadesPreenchidas.length ? validadesPreenchidas[0] : null;
+
+  // confirmação (se o checkbox estiver marcado)
+  if (checkConfirmar.checked){
+    const resumoLotes = lotes.length > 1
+      ? lotes.map(l => `  • ${l.quantidade} ${produtoSelecionado.unidade||''}${l.validade ? ' — validade ' + new Date(l.validade+'T00:00:00').toLocaleDateString('pt-BR') : ''}`).join('\n')
+      : '';
+    const ok = confirm(`Confirma a contagem?\n\n${produtoSelecionado.produto}\nTotal: ${totalContado} ${produtoSelecionado.unidade||''}${resumoLotes ? '\n' + resumoLotes : ''}`);
+    if (!ok) return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Salvando...';
+  try {
+    const loja = selectLoja.value;
+    const produto = produtoSelecionado.produto;
+
+    // checa se esse produto já foi contado hoje nessa loja
+    const hoje = new Date();
+    const inicioDia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).toISOString();
+    const urlCheck = `${SUPABASE_URL}/rest/v1/conferencias?select=id,quantidade_contada&loja=eq.${loja}&produto=eq.${encodeURIComponent(produto)}&criado_em=gte.${inicioDia}`;
+    const respCheck = await fetch(urlCheck, { headers: headers() });
+    const existentes = await respCheck.json();
+
+    const corpo = {
+      encarregado: getNomeEncarregado(),
+      loja: loja,
+      empresa: NOMES_LOJA[loja] || loja,
+      produto: produto,
+      unidade: produtoSelecionado.unidade,
+      quantidade_sistema: produtoSelecionado.quantidade,
+      quantidade_contada: totalContado,
+      validade: validadeRepresentativa,
+      lotes: lotes
+    };
+
+    if (existentes.length){
+      const anterior = existentes[0];
+      const substituir = confirm(`Você já contou "${produto}" hoje (${anterior.quantidade_contada} ${produtoSelecionado.unidade||''}).\n\nSubstituir pela nova contagem (${corpo.quantidade_contada})?`);
+      if (!substituir){
+        btn.textContent = 'Salvar contagem';
+        btn.disabled = false;
+        return;
+      }
+      // atualiza o registro existente em vez de criar um novo
+      const respUpd = await fetch(`${SUPABASE_URL}/rest/v1/conferencias?id=eq.${anterior.id}`, {
+        method: 'PATCH',
+        headers: { ...headers(), 'Prefer': 'return=minimal' },
+        body: JSON.stringify({
+          encarregado: corpo.encarregado,
+          quantidade_sistema: corpo.quantidade_sistema,
+          quantidade_contada: corpo.quantidade_contada,
+          validade: corpo.validade,
+          lotes: corpo.lotes,
+          criado_em: new Date().toISOString()
+        })
+      });
+      if (!respUpd.ok) throw new Error(await respUpd.text());
+    } else {
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/conferencias`, {
+        method: 'POST',
+        headers: { ...headers(), 'Prefer': 'return=minimal' },
+        body: JSON.stringify(corpo)
+      });
+      if (!resp.ok) throw new Error(await resp.text());
+    }
+
+    // guarda os dados pro aviso antes de limpar o formulário
+    const avisoProduto = produto;
+    const avisoTotal = totalContado;
+    const avisoUnidade = produtoSelecionado.unidade || '';
+
+    // limpa só o produto/lotes, mantém nome e loja pra próxima contagem
+    inputBusca.value = '';
+    produtoSelecionado = null;
+    esconderInfoSistema();
+    desmarcarFinalizada(loja); // uma nova contagem foi salva, volta a mostrar o painel normalmente
+    carregarConferencias();
+    atualizarResumoDia();
+    mostrarToastSalvo(avisoProduto, avisoTotal, avisoUnidade);
+  } catch(e){
+    alert('Erro ao salvar. Tente de novo.');
+    console.error(e);
+  } finally {
+    btn.textContent = 'Salvar contagem';
+    validarFormulario();
+  }
+});
+
+// --- resumo do dia (loja selecionada no formulário de contagem) ---
+async function atualizarResumoDia(){
+  const box = document.getElementById('resumo-dia');
+  const loja = selectLoja.value;
+  if (!loja){ box.style.display = 'none'; return; }
+
+  if (estaFinalizada(loja)){
+    box.style.display = 'block';
+    box.innerHTML = `Conferência dessa loja finalizada hoje ✓`;
+    return;
+  }
+
+  try {
+    const hoje = new Date();
+    const inicioDia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).toISOString();
+    const url = `${SUPABASE_URL}/rest/v1/conferencias?select=diferenca,validade&loja=eq.${loja}&criado_em=gte.${inicioDia}`;
+    const resp = await fetch(url, { headers: headers() });
+    const dados = await resp.json();
+
+    if (!dados.length){ box.style.display = 'none'; return; }
+
+    const hojeZerado = new Date();
+    hojeZerado.setHours(0, 0, 0, 0);
+
+    const divergentes = dados.filter(d => d.diferenca !== 0).length;
+    const vencidos = dados.filter(d => {
+      if (!d.validade) return false;
+      return new Date(d.validade + 'T00:00:00') < hojeZerado;
+    }).length;
+
+    box.style.display = 'block';
+    box.innerHTML = `Hoje nessa loja: <b>${dados.length}</b> itens contados &nbsp;·&nbsp; <b>${divergentes}</b> divergência${divergentes === 1 ? '' : 's'} &nbsp;·&nbsp; <b>${vencidos}</b> vencido${vencidos === 1 ? '' : 's'}`;
+  } catch(e){
+    box.style.display = 'none';
+  }
+}
+
+// --- painel de conferências recentes ---
+async function carregarConferencias(){
+  const lista = document.getElementById('lista-conferencias');
+  const lojaFiltro = document.getElementById('filtro-loja').value;
+
+  atualizarVisibilidadeAlertas(lojaFiltro);
+
+  if (estaFinalizada(lojaFiltro)){
+    lista.innerHTML = '<div class="vazio">Conferência finalizada. Inicie uma nova contagem para continuar.</div>';
+    return;
+  }
+
+  lista.innerHTML = '<div class="loading">Carregando...</div>';
+  try {
+    let url = `${SUPABASE_URL}/rest/v1/conferencias?select=*&order=criado_em.desc&limit=100`;
+    const loja = lojaFiltro;
+    if (loja) url += `&loja=eq.${loja}`;
+
+    const resp = await fetch(url, { headers: headers() });
+    let dados = await resp.json();
+
+    const filtroTipo = document.getElementById('filtro-tipo').value;
+    if (filtroTipo === 'divergente'){
+      dados = dados.filter(d => d.diferenca !== 0);
+    } else if (filtroTipo === 'vencido'){
+      const hojeZerado = new Date();
+      hojeZerado.setHours(0, 0, 0, 0);
+      dados = dados.filter(d => {
+        if (!d.validade) return false;
+        return new Date(d.validade + 'T00:00:00') < hojeZerado;
+      });
+    }
+
+    if (!dados.length){
+      lista.innerHTML = '<div class="vazio">Nenhuma conferência encontrada</div>';
+      return;
+    }
+
+    lista.innerHTML = dados.map(d => {
+      let tagClasse = 'tag-ok', tagTexto = 'Bateu certinho';
+      if (d.diferenca < 0){ tagClasse='tag-falta'; tagTexto = `Faltam ${Math.abs(d.diferenca)}`; }
+      else if (d.diferenca > 0){ tagClasse='tag-sobra'; tagTexto = `Sobram ${d.diferenca}`; }
+      const data = new Date(d.criado_em).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+
+      let validadeTxt = '';
+      if (d.validade){
+        const hojeZerado = new Date();
+        hojeZerado.setHours(0, 0, 0, 0);
+        const dataValidade = new Date(d.validade + 'T00:00:00');
+        const vencido = dataValidade < hojeZerado;
+        const dataFmt = dataValidade.toLocaleDateString('pt-BR');
+        validadeTxt = vencido
+          ? ` · validade <span style="color:var(--vermelho); font-weight:700;">${dataFmt}</span>`
+          : ` · validade ${dataFmt}`;
+      }
+
+      let lotesTxt = '';
+      if (Array.isArray(d.lotes) && d.lotes.length > 1){
+        lotesTxt = '<div class="meta">' + d.lotes.map(l => {
+          const v = l.validade ? new Date(l.validade+'T00:00:00').toLocaleDateString('pt-BR') : 'sem validade';
+          return `${l.quantidade} ${d.unidade||''} (${v})`;
+        }).join(' + ') + '</div>';
+      }
+
+      return `
+        <div class="item-conf">
+          <div class="topo-item"><span>${d.produto}</span><span>${d.quantidade_contada} ${d.unidade||''}</span></div>
+          <div class="meta">${d.empresa} · ${d.encarregado} · ${data}${validadeTxt}</div>
+          ${lotesTxt}
+          <span class="tag-dif ${tagClasse}">${tagTexto}</span>
+        </div>`;
+    }).join('');
+  } catch(e){
+    lista.innerHTML = '<div class="vazio">Erro ao carregar</div>';
+    console.error(e);
+  }
+}
+
+document.getElementById('filtro-loja').addEventListener('change', carregarConferencias);
+document.getElementById('filtro-tipo').addEventListener('change', carregarConferencias);
+
+// --- mostra/esconde o botão de vencidos conforme existir ou não vencido
+// HOJE na loja filtrada, pra não poluir a tela em dias normais ---
+async function atualizarVisibilidadeAlertas(loja){
+  const btnVencidos = document.getElementById('btn-relatorio-vencidos');
+
+  if (!loja){
+    btnVencidos.style.display = 'none';
+    return;
+  }
+
+  try {
+    const hoje = new Date();
+    const inicioDia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).toISOString();
+    const url = `${SUPABASE_URL}/rest/v1/conferencias?select=validade&loja=eq.${loja}&criado_em=gte.${inicioDia}`;
+    const resp = await fetch(url, { headers: headers() });
+    const dados = await resp.json();
+
+    const hojeZerado = new Date();
+    hojeZerado.setHours(0, 0, 0, 0);
+
+    const temVencido = dados.some(d => {
+      if (!d.validade) return false;
+      const dataValidade = new Date(d.validade + 'T00:00:00');
+      return dataValidade < hojeZerado;
+    });
+
+    btnVencidos.style.display = temVencido ? 'block' : 'none';
+  } catch(e){
+    console.error(e);
+  }
+}
+
+// --- funções auxiliares reutilizáveis pros dois PDFs (conferência completa
+// e relatório de vencidos) ---
+function formatarQtd(valor){
+  // números de 1 a 9 ganham um zero na frente (01, 02... 09), pra ficar
+  // com dois dígitos igual os de 10 pra cima
+  if (Number.isInteger(valor) && valor >= 1 && valor <= 9){
+    return String(valor).padStart(2, '0');
+  }
+  return String(valor);
+}
+
+// legenda das cores de validade (usada nos PDFs que têm as 3 cores)
+function desenharLegendaCores(doc, y){
+  const ano = new Date().getFullYear();
+  const itens = [
+    { cor: [192, 57, 43], texto: 'Vencido' },
+    { cor: [138, 109, 0], texto: `Vence em ${ano}` },
+    { cor: [29, 78, 137], texto: `Vence em ${ano + 1}` },
+  ];
+  doc.setFontSize(9);
+  doc.setFont(undefined, 'normal');
+  doc.setTextColor(90, 107, 99);
+  const rotulo = 'Legenda das validades:';
+  doc.text(rotulo, 14, y + 3);
+  let x = 14 + doc.getTextWidth(rotulo) + 5;
+  itens.forEach(it => {
+    doc.setFillColor(it.cor[0], it.cor[1], it.cor[2]);
+    doc.rect(x, y, 3.5, 3.5, 'F');
+    doc.setTextColor(0, 0, 0);
+    doc.text(it.texto, x + 5.5, y + 3);
+    x += 5.5 + doc.getTextWidth(it.texto) + 7;
+  });
+  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(10);
+}
+
+function formatarValidadesExibicao(d){
+  // Quando o produto tem mais de um lote com validades diferentes, mostra
+  // todas (separadas por vírgula) em vez de só a mais antiga — senão dava
+  // a entender que a QUANTIDADE TOTAL vencia numa data só, escondendo que
+  // só parte do lote está vencida.
+  if (Array.isArray(d.lotes) && d.lotes.length > 1){
+    const unicas = [...new Set(d.lotes.map(l => l.validade).filter(Boolean))];
+    if (unicas.length > 1){
+      return unicas
+        .sort()
+        .map(v => new Date(v + 'T00:00:00').toLocaleDateString('pt-BR'))
+        .join(', ');
+    }
+  }
+  return d.validade ? new Date(d.validade + 'T00:00:00').toLocaleDateString('pt-BR') : '';
+}
+
+function desenharTabelaSituacao(doc, dados, startY){
+  const hojeZerado = new Date();
+  hojeZerado.setHours(0, 0, 0, 0);
+
+  // Categoria de urgência da validade de uma linha (considera todos os
+  // lotes quando o produto tem mais de um, usando a mais urgente entre
+  // eles pra colorir a célula inteira): 'vencido' (vermelho) > 'esteAno'
+  // (amarelo escuro) > 'proximoAno' (azul escuro) > null (cor normal).
+  function categoriaValidadeLinha(d){
+    const anoAtual = hojeZerado.getFullYear();
+    function categoriaData(v){
+      if (!v) return null;
+      const dt = new Date(v + 'T00:00:00');
+      if (dt < hojeZerado) return 'vencido';
+      const ano = dt.getFullYear();
+      if (ano === anoAtual) return 'esteAno';
+      if (ano === anoAtual + 1) return 'proximoAno';
+      return null;
+    }
+    const datas = (Array.isArray(d.lotes) && d.lotes.length > 1)
+      ? d.lotes.map(l => l.validade)
+      : [d.validade];
+    const categorias = datas.map(categoriaData).filter(Boolean);
+    if (categorias.includes('vencido')) return 'vencido';
+    if (categorias.includes('esteAno')) return 'esteAno';
+    if (categorias.includes('proximoAno')) return 'proximoAno';
+    return null;
+  }
+
+  const CORES_VALIDADE = {
+    vencido: [192, 57, 43],
+    esteAno: [138, 109, 0],
+    proximoAno: [29, 78, 137],
+  };
+
+  const linhas = dados.map(d => {
+    let situacao;
+    if (d.diferenca === 0) situacao = 'OK';
+    else if (d.diferenca < 0) situacao = `FALTA ${formatarQtd(Math.abs(d.diferenca))}`;
+    else situacao = `SOBRA ${formatarQtd(d.diferenca)}`;
+
+    const validadeTxt = formatarValidadesExibicao(d);
+    return [d.produto, d.unidade || '', d.quantidade_sistema, d.quantidade_contada, validadeTxt, situacao];
+  });
+
+  doc.autoTable({
+    startY,
+    head: [['Produto', 'Un', 'Sistema', 'Contado', 'Validade', 'Situação']],
+    body: linhas,
+    styles: { fontSize: 8.5, cellPadding: 2.2 },
+    headStyles: { fillColor: [15, 61, 46], textColor: 255 },
+    columnStyles: {
+      5: { fontStyle: 'bold' }
+    },
+    didParseCell: (data) => {
+      if (data.section !== 'body') return;
+
+      if (data.column.index === 4){
+        const categoria = categoriaValidadeLinha(dados[data.row.index]);
+        if (categoria){
+          data.cell.styles.textColor = CORES_VALIDADE[categoria];
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
+
+      if (data.column.index === 5){
+        const texto = data.cell.raw;
+        // FALTA e SOBRA (qualquer divergência) ficam vermelho; só OK é verde
+        data.cell.styles.textColor = texto === 'OK' ? [46, 125, 79] : [192, 57, 43];
+      }
+    }
+  });
+}
+
+// Pra produtos que têm mais de um lote (validades diferentes), divide em
+// uma linha por lote — cada linha mostra a quantidade E validade daquele
+// lote específico, mas repete o mesmo Sistema e a mesma Situação do
+// produto inteiro (a comparação de falta/sobra é sempre do total, não
+// faz sentido por lote). Produtos com 1 lote só (ou sem lotes) continuam
+// numa linha única, exatamente como já era.
+function explodirPorLote(dados){
+  const linhas = [];
+  dados.forEach(d => {
+    if (!Array.isArray(d.lotes) || d.lotes.length <= 1){
+      linhas.push(d);
+      return;
+    }
+    d.lotes.forEach(l => {
+      linhas.push({
+        produto: d.produto,
+        unidade: d.unidade,
+        quantidade_sistema: d.quantidade_sistema,
+        quantidade_contada: l.quantidade,
+        validade: l.validade,
+        diferenca: d.diferenca,
+      });
+    });
+  });
+  return linhas;
+}
+
+async function gerarPdfECompartilhar(doc, nomeArquivo, tituloCompartilhar){
+  const pdfBlob = doc.output('blob');
+  const pdfFile = new File([pdfBlob], nomeArquivo, { type: 'application/pdf' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [pdfFile] })){
+      await navigator.share({ files: [pdfFile], title: tituloCompartilhar, text: tituloCompartilhar });
+    } else {
+      doc.save(nomeArquivo);
+    }
+  } catch (shareErr){
+    // usuário cancelou o menu de compartilhar: o PDF já foi gerado, só ignora
+    if (shareErr.name === 'AbortError') return;
+    // qualquer outra falha (ex.: o celular bloqueou o compartilhamento porque
+    // a geração demorou) -> baixa o PDF direto, pra nunca ficar "sem acontecer nada"
+    console.error(shareErr);
+    doc.save(nomeArquivo);
+  }
+}
+
+// ============================================================
+// PRINCÍPIOS ATIVOS — núcleo compartilhado (igual na Conferência e no Cadastro)
+// Ordem de busca: tabela ativos_produto (pelo nome da marca) -> ativo digitado
+// no começo do nome / marcas conhecidas / ativos já cadastrados na tabela -> sem ativo
+// ============================================================
+const AT_DEFENSIVOS = ['HERBICIDAS','INSETICIDAS','FUNGICIDAS'];
+
+function atSemAcento(s){
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+}
+
+// grafias diferentes -> uma só (a escolhida é a que aparece nos relatórios)
+const AT_ALIAS = {
+  'ZETACIPERMETRINA':'ZETA-CIPERMETRINA','CYANTRANILIPROLE':'CIANTRANILIPROLE',
+  'FLUROXIPIR-METILICO':'FLUROXIPIR','LUFENURON':'LUFENUROM','DIQUATE':'DIQUAT',
+  'CLORATALONIL':'CLOROTALONIL','TEBUCONAZOLE':'TEBUCONAZOL','PROPICONAZOLE':'PROPICONAZOL',
+  'CARFENTRAZONA-ETILICA':'CARFENTRAZONA','ABAMECTIN':'ABAMECTINA'
+};
+// primeira palavra do nome -> ativo
+const AT_ATIVOS = {
+  '2,4D':'2,4-D','ACEFATO':'ACEFATO','ACETAMIPRIDO':'ACETAMIPRIDO','ATRAZINA':'ATRAZINA',
+  'BIFENTRINA':'BIFENTRINA','CARFENTRAZONA':'CARFENTRAZONA','CARFENTRAZONA-ETILICA':'CARFENTRAZONA',
+  'CIPERMETRINA':'CIPERMETRINA','CLETODIM':'CLETODIM','CLORANTRANILIPROLE':'CLORANTRANILIPROLE',
+  'CLORATALONIL':'CLOROTALONIL','CLOROTALONIL':'CLOROTALONIL','CLORFENAPIR':'CLORFENAPIR',
+  'CLORIMUROM':'CLORIMUROM','CLORPIRIFOS':'CLORPIRIFOS','DIFENOCONAZOL':'DIFENOCONAZOL',
+  'DIQUAT':'DIQUAT','DIQUATE':'DIQUAT','ETIPROLE':'ETIPROLE','FENPROPIDINA':'FENPROPIDINA',
+  'FIPRONIL':'FIPRONIL','FLUAZINAM':'FLUAZINAM','FLUMIOXAZINA':'FLUMIOXAZINA','GLIFOSATO':'GLIFOSATO',
+  'GLUFOSINATO':'GLUFOSINATO','HALOXIFOPE':'HALOXIFOPE','IMAZETAPIR':'IMAZETAPIR',
+  'IMIDACLOPRIDO':'IMIDACLOPRIDO','INDOXACARBE':'INDOXACARBE','LAMBDA-CIALOTRINA':'LAMBDA-CIALOTRINA',
+  'LUFENUROM':'LUFENURON','LUFENURON':'LUFENURON','MANCOZEBE':'MANCOZEBE','MESOTRIONA':'MESOTRIONA',
+  'METOMIL':'METOMIL','METSULFURON':'METSULFURON','PIRIPROXIFEN':'PIRIPROXIFEN','PROCIMIDONA':'PROCIMIDONA',
+  'PROPICONAZOL':'PROPICONAZOL','PROPICONAZOLE':'PROPICONAZOL','S-METOLACLORO':'S-METOLACLORO',
+  'TEBUCONAZOLE':'TEBUCONAZOL','TIAFENACIL':'TIAFENACIL','TRICLOPIR':'TRICLOPIR',
+  'TIAMETOXAM':'TIAMETOXAM','DELTAMETRINA':'DELTAMETRINA','ZETACIPERMETRINA':'ZETA-CIPERMETRINA',
+  'CIANTRANILIPROLE':'CIANTRANILIPROLE','CYANTRANILIPROLE':'CIANTRANILIPROLE'
+};
+// marcas comerciais sem o ativo no nome (só as de ativo único)
+const AT_MARCAS = {
+  'ACTARA':'TIAMETOXAM','CRUISER':'TIAMETOXAM','DECIS':'DELTAMETRINA','REGLONE':'DIQUAT',
+  'PREMIO':'CLORANTRANILIPROLE','DUAL':'S-METOLACLORO','MUSTANG':'ZETA-CIPERMETRINA',
+  'VERTIMEC':'ABAMECTINA','FORTENZA':'CIANTRANILIPROLE','VERIMARK':'CIANTRANILIPROLE',
+  'TOPIK':'CLODINAFOPE','GESAPRIM':'ATRAZINA'
+};
+// fertilizantes, biológicos, adjuvantes e afins (não têm princípio ativo)
+const AT_OUTROS = /FERTILIZANTE|^INOC\b|INOCULANTE|BIOLOGIC|^REG\. DE CRESCIMENTO|^BORO\b|^CONCENTRAT\b|^NITRON\b|^NITAMIN\b|^WETCIT\b|ADJUVANTE/;
+
+const AT = { tabela: {}, aprendidos: {}, linhas: [] };
+
+function atCanon(a){
+  a = atSemAcento(a);
+  return AT_ALIAS[a] || a;
+}
+
+// nome sem embalagem "(4X5L)" no final e sem "- 840" / "- BART- 123"
+function atBaseNome(n){
+  return atSemAcento(n)
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/\s*-\s*\d+.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function atTextoAtivos(lista){
+  return lista.slice().sort((a, b) => a.localeCompare(b, 'pt-BR')).join(' + ');
+}
+
+// recebe as linhas da tabela ativos_produto: [{nome_base, ativos}]
+function atCarregar(linhas){
+  AT.linhas = linhas || [];
+  AT.tabela = {};
+  AT.aprendidos = {};
+  AT.linhas.forEach(l => {
+    const chave = atBaseNome(l.nome_base);
+    const lista = String(l.ativos || '').split('+').map(x => atCanon(x)).filter(Boolean);
+    if (!chave || !lista.length) return;
+    AT.tabela[chave] = [...new Set(lista)];
+    // ativo único cadastrado: qualquer produto que COMECE com esse ativo
+    // passa a ser reconhecido sozinho (ex.: "TOLPIRALATE OUTRA MARCA")
+    if (lista.length === 1){
+      const primeira = lista[0].split(' ')[0];
+      if (!AT_ATIVOS[primeira] && !AT_MARCAS[primeira]) AT.aprendidos[primeira] = lista[0];
+    }
+  });
+}
+
+async function atBuscarTabela(){
+  const url = `${SUPABASE_URL}/rest/v1/ativos_produto?select=nome_base,ativos&limit=5000`;
+  const resp = await fetch(url, { headers: headers() });
+  if (!resp.ok) throw new Error(await resp.text());
+  return resp.json();
+}
+
+// devolve {ativos:[...], fonte} ou null quando não identifica o ativo
+function atResolver(nome){
+  const base = atBaseNome(nome);
+  const tk = base.split(' ');
+  for (let k = 0; k <= 2 && k < tk.length; k++){
+    const t = AT.tabela[tk.slice(k).join(' ')];
+    if (t) return { ativos: t.slice(), fonte: k ? 'tabela (sem prefixo)' : 'tabela' };
+  }
+  const n = atSemAcento(nome);
+  if (!AT_OUTROS.test(n)){
+    const primeira = n.split(/\s+/)[0];
+    const a = AT_ATIVOS[primeira] || AT_MARCAS[primeira] || AT.aprendidos[primeira];
+    if (a) return { ativos: [atCanon(a)], fonte: 'nome' };
+  }
+  return null;
+}
+
+// classifica um produto para o relatório:
+//  tipo 'def'    -> defensivo (ativo = "A + B" ou 'A DEFINIR')
+//  tipo 'outros' -> todos os demais (fertilizantes, biológicos...)
+//  tipo 'sem'    -> sem dado de sub-grupo e sem ativo identificado
+function atClassificar(nome, sub, nomeAlt){
+  const s = atSemAcento(sub);
+  const r = atResolver(nome) || (nomeAlt ? atResolver(nomeAlt) : null);
+  const ativo = r ? atTextoAtivos(r.ativos) : null;
+  if (s){
+    if (AT_DEFENSIVOS.includes(s)) return { tipo: 'def', ativo: ativo || 'A DEFINIR' };
+    return { tipo: 'outros', ativo: null };
+  }
+  if (ativo) return { tipo: 'def', ativo };
+  // sem sub-grupo (ex.: produto contado que já saiu do estoque): fertilizante,
+  // biológico, inoculante e adjuvante são reconhecidos pelo nome
+  if (AT_OUTROS.test(atSemAcento(nome)) || (nomeAlt && AT_OUTROS.test(atSemAcento(nomeAlt)))) return { tipo: 'outros', ativo: null };
+  return { tipo: 'sem', ativo: null };
+}
+
+// --- ligação entre nomes: o nome do estoque às vezes traz o ativo na frente
+// ("TERBUTILAZINA CLICK") e o da contagem não (ou o contrário). A chave ignora
+// pontuação e, se preciso, tenta sem 1 ou 2 palavras do começo. ---
+// tira "- 840" / "- BART- 123" / "- (ATIVO)" do final (igual ao nomeBaseProduto do app),
+// mas MANTÉM a embalagem "(4X5L)" — embalagens diferentes são produtos diferentes
+function atNomeSemCodigo(produto){
+  let d = String(produto || '').trim();
+  let mudou = true;
+  while (mudou){
+    mudou = false;
+    const a = d.replace(/\s*-\s*\([^)]*\)\s*$/, '');
+    const b = a.replace(/\s*-\s*(?:BART-\s*)?\d{2,4}\s*$/i, '');
+    if (b !== d){ d = b; mudou = true; }
+  }
+  return d.trim();
+}
+function atChave(nome){
+  return atSemAcento(atNomeSemCodigo(nome)).replace(/[^0-9A-Z]+/g, ' ').trim();
+}
+function atVariantes(nome){
+  const tk = atChave(nome).split(' ');
+  const out = [tk.join(' ')];
+  for (let k = 1; k <= 2 && k < tk.length; k++){
+    const v = tk.slice(k).join(' ');
+    // o que sobra precisa ter ao menos uma palavra de nome (não só a embalagem "4X5L")
+    if (tk.slice(k).some(t => !/^\d+(X\d+)?[A-Z]{0,3}$/.test(t))) out.push(v);
+  }
+  return out;
+}
+// linhas de estoque_fisico -> índice {exato, variantes}
+function atIndiceEstoque(linhas){
+  const exato = new Map(), variante = new Map();
+  (linhas || []).forEach(e => {
+    const vs = atVariantes(e.produto);
+    const pos = Number(e.quantidade) > 0;
+    vs.forEach((v, i) => {
+      const chave = `${e.loja || ''}||${v}`;
+      const alvo = i === 0 ? exato : variante;
+      const atual = alvo.get(chave);
+      if (atual){
+        atual.pos = atual.pos || pos;
+        if (!atual.sub && e.subgrupo) atual.sub = e.subgrupo;
+      } else {
+        alvo.set(chave, { pos, sub: e.subgrupo || null, nome: e.produto });
+      }
+    });
+  });
+  return { exato, variante };
+}
+// acha a linha do estoque de um produto contado
+function atAcharEstoque(indice, loja, produto){
+  const vs = atVariantes(produto);
+  for (const v of vs){ const x = indice.exato.get(`${loja}||${v}`); if (x) return x; }
+  for (const v of vs){ const x = indice.variante.get(`${loja}||${v}`); if (x) return x; }
+  return null;
+}
+
+// busca páginas de 1000 (4 ao mesmo tempo). Se a coluna subgrupo ainda não
+// existir no banco, repete sem ela (o relatório cai em "SEM CATEGORIA")
+async function atBuscarEstoque(filtroLoja){
+  const tamanho = 1000, paralelas = 4, maxPaginas = 40;
+  async function varrer(colunas){
+    const todos = [];
+    for (let ini = 0; ini < maxPaginas; ini += paralelas){
+      const paginas = [];
+      for (let i = ini; i < ini + paralelas; i++){
+        const url = `${SUPABASE_URL}/rest/v1/estoque_fisico?select=${colunas}${filtroLoja ? `&loja=eq.${filtroLoja}` : ''}&order=loja,produto&limit=${tamanho}&offset=${i * tamanho}`;
+        paginas.push(fetch(url, { headers: headers() }).then(async r => {
+          if (!r.ok) throw new Error(await r.text());
+          return r.json();
+        }));
+      }
+      const resultados = await Promise.all(paginas);
+      let acabou = false;
+      resultados.forEach(lote => { todos.push(...lote); if (lote.length < tamanho) acabou = true; });
+      if (acabou) break;
+    }
+    return todos;
+  }
+  try { return await varrer('loja,produto,unidade,quantidade,subgrupo'); }
+  catch(e){ console.warn('subgrupo indisponível, seguindo sem ele', e); return varrer('loja,produto,unidade,quantidade'); }
+}
+
+// tabela de ativos + estoque (com sub-grupo) de uma vez
+async function atPrepararDados(filtroLoja){
+  let aviso = '';
+  try { atCarregar(await atBuscarTabela()); }
+  catch(e){ console.warn('tabela de ativos indisponível', e); atCarregar([]); aviso = 'Não consegui ler a tabela de princípios ativos; produtos com mais de um ativo podem sair em "A DEFINIR".'; }
+  const estoque = await atBuscarEstoque(filtroLoja);
+  return { estoque, indice: atIndiceEstoque(estoque), aviso };
+}
+
+const AT_COR_VALIDADE = { vencido:[192,57,43], esteAno:[138,109,0], proximoAno:[29,78,137] };
+const AT_VERDE_ESCURO = [15,61,46], AT_VERDE_CLARO = [217,232,225], AT_AMBAR = [250,238,205], AT_AMBAR_TXT = [110,85,0];
+
+function atItens(n){ return `${n} ${n === 1 ? 'item' : 'itens'}`; }
+
+// Gera o PDF repetidas vezes até nenhuma barra de título ficar sozinha no
+// fim de uma página (a barra e a primeira linha dela sempre juntas).
+// montar(esp) -> {doc, info, meta}; esp = alturas de "espaçadores" por barra
+function atMontarSemTituloOrfao(montar, maxPassos){
+  let esp = {}, res;
+  for (let p = 0; p < (maxPassos || 14); p++){
+    res = montar(esp);
+    const novo = Object.assign({}, esp);
+    let mudou = false;
+    // 1) espaçador que ficou velho (não chega mais até o fim da página, ou não
+    //    coube e foi parar no topo da seguinte): tira
+    res.meta.forEach((m, i) => {
+      if (m.t !== 'esp') return;
+      const a = res.info[i], antes = res.info[i - 1];
+      if (!a) return;
+      const sobrou = a.fundo - (a.y + (esp[m.k] || 0));
+      if ((antes && a.page > antes.page) || sobrou > 1.5){ delete novo[m.k]; mudou = true; }
+    });
+    // 2) barra no fim da página com a primeira linha de verdade na seguinte: empurra a barra
+    if (!mudou){
+      res.meta.forEach((m, i) => {
+        if (m.t !== 'bar') return;
+        let j = i + 1;
+        while (res.meta[j] && res.meta[j].t === 'esp') j++;
+        const a = res.info[i], b = res.info[j];
+        if (!a || !b || b.page <= a.page) return;
+        novo[m.k] = (esp[m.k] || 0) + Math.max(1, a.fundo - a.y - 0.3);
+        mudou = true;
+      });
+    }
+    if (!mudou) break;
+    esp = novo;
+  }
+  return res;
+}
+
+// linha-espaçador (branca, sem borda) usada pela função acima
+function atLinhaEspacador(colunas, altura){
+  return [{ content: '', colSpan: colunas, styles: { minCellHeight: altura, cellPadding: 0, fillColor: [255,255,255], lineWidth: 0, lineColor: [255,255,255] } }];
+}
+
+
+// ============================================================
+// PDFs AGRUPADOS POR PRINCÍPIO ATIVO (padrão "outros juntos verde")
+// ============================================================
+function atCategoriaData(v, hojeZerado){
+  if (!v) return null;
+  const dt = new Date(v + 'T00:00:00');
+  if (dt < hojeZerado) return 'vencido';
+  const ano = dt.getFullYear(), anoAtual = hojeZerado.getFullYear();
+  if (ano === anoAtual) return 'esteAno';
+  if (ano === anoAtual + 1) return 'proximoAno';
+  return null;
+}
+function atCategoriaLinha(d, hojeZerado){
+  const datas = (Array.isArray(d.lotes) && d.lotes.length > 1) ? d.lotes.map(l => l.validade) : [d.validade];
+  const cats = datas.map(v => atCategoriaData(v, hojeZerado)).filter(Boolean);
+  if (cats.includes('vencido')) return 'vencido';
+  if (cats.includes('esteAno')) return 'esteAno';
+  if (cats.includes('proximoAno')) return 'proximoAno';
+  return null;
+}
+const AT_ORDEM_TIPO = { def: 0, outros: 1, sem: 2 };
+function atCompararGrupo(a, b){
+  if (a.tipo !== b.tipo) return AT_ORDEM_TIPO[a.tipo] - AT_ORDEM_TIPO[b.tipo];
+  if (a.tipo === 'def'){
+    const aa = a.ativo === 'A DEFINIR', bb = b.ativo === 'A DEFINIR';
+    if (aa !== bb) return aa ? 1 : -1;
+    return a.ativo.localeCompare(b.ativo, 'pt-BR');
+  }
+  return 0;
+}
+function atBarra(texto, colunas, fundo, cor, tamanho){
+  return [{ content: texto, colSpan: colunas, styles: { fillColor: fundo, textColor: cor, fontStyle: 'bold', fontSize: tamanho } }];
+}
+// rodapé (última página) com os produtos que ainda precisam entrar na tabela
+function atDesenharRodape(doc, nomes, titulo){
+  if (!nomes.length) return;
+  const H = doc.internal.pageSize.getHeight();
+  let y = doc.lastAutoTable.finalY + 8;
+  if (y > H - 40){ doc.addPage(); y = 20; }
+  doc.setFontSize(9); doc.setFont(undefined, 'bold'); doc.setTextColor(110, 85, 0);
+  doc.text(titulo, 14, y);
+  doc.setFont(undefined, 'normal'); doc.setTextColor(60, 60, 60);
+  doc.text(doc.splitTextToSize(nomes.join('  •  '), 182), 14, y + 5);
+  doc.setTextColor(0, 0, 0);
+}
+
+// ---------- Conferência: tabela agrupada ----------
+// dados: linhas já separadas por lote; ctx: {loja, indice}; esp: espaçadores
+function desenharTabelaAgrupada(doc, dados, startY, ctx, esp){
+  const hojeZerado = new Date(); hojeZerado.setHours(0, 0, 0, 0);
+  const linhas = dados.map(d => {
+    const e = atAcharEstoque(ctx.indice, ctx.loja, d.produto);
+    const c = atClassificar(d.produto, e && e.sub, e && e.nome);
+    return { d, tipo: c.tipo, ativo: c.ativo };
+  });
+  linhas.sort((a, b) => atCompararGrupo(a, b) || a.d.produto.localeCompare(b.d.produto, 'pt-BR'));
+
+  // contagem de PRODUTOS (não de lotes) por grupo
+  const nTipo = {}, nAtivo = {};
+  const vistoT = {}, vistoA = {};
+  linhas.forEach(l => {
+    (vistoT[l.tipo] = vistoT[l.tipo] || new Set()).add(l.d.produto);
+    if (l.tipo === 'def') (vistoA[l.ativo] = vistoA[l.ativo] || new Set()).add(l.d.produto);
+  });
+  Object.keys(vistoT).forEach(k => nTipo[k] = vistoT[k].size);
+  Object.keys(vistoA).forEach(k => nAtivo[k] = vistoA[k].size);
+
+  const corpo = [], meta = [], info = [];
+  let tipoAtual = null, ativoAtual = null;
+  const pendentes = new Set();
+  const barra = (k, conteudo) => {
+    if (esp[k]){ corpo.push(atLinhaEspacador(6, esp[k])); meta.push({ t: 'esp', k }); }
+    corpo.push(conteudo); meta.push({ t: 'bar', k });
+  };
+  linhas.forEach(l => {
+    if (l.tipo !== tipoAtual){
+      tipoAtual = l.tipo; ativoAtual = null;
+      if (l.tipo === 'def') barra('t:def', atBarra(`DEFENSIVOS   (${atItens(nTipo.def)})`, 6, AT_VERDE_ESCURO, 255, 10));
+      else if (l.tipo === 'outros') barra('t:outros', atBarra(`OUTROS PRODUTOS   (${atItens(nTipo.outros)})`, 6, AT_VERDE_ESCURO, 255, 10));
+      else barra('t:sem', atBarra(`SEM CATEGORIA   (${atItens(nTipo.sem)})`, 6, AT_AMBAR, AT_AMBAR_TXT, 10));
+    }
+    if (l.tipo === 'def' && l.ativo !== ativoAtual){
+      ativoAtual = l.ativo;
+      const a = l.ativo === 'A DEFINIR';
+      barra('a:' + l.ativo, atBarra(`${l.ativo}   (${atItens(nAtivo[l.ativo])})`, 6, a ? AT_AMBAR : AT_VERDE_CLARO, a ? AT_AMBAR_TXT : AT_VERDE_ESCURO, 9.5));
+    }
+    if (l.tipo === 'sem' || l.ativo === 'A DEFINIR') pendentes.add(atBaseNome(l.d.produto));
+    const d = l.d;
+    let situacao;
+    if (d.diferenca === 0) situacao = 'OK';
+    else if (d.diferenca < 0) situacao = `FALTA ${formatarQtd(Math.abs(d.diferenca))}`;
+    else situacao = `SOBRA ${formatarQtd(d.diferenca)}`;
+    corpo.push([d.produto, d.unidade || '', d.quantidade_sistema, d.quantidade_contada, formatarValidadesExibicao(d), situacao]);
+    meta.push({ t: 'item', d });
+  });
+
+  doc.autoTable({
+    startY,
+    head: [['Produto', 'Un', 'Sistema', 'Contado', 'Validade', 'Situação']],
+    body: corpo,
+    styles: { fontSize: 8.5, cellPadding: 2.2 },
+    headStyles: { fillColor: AT_VERDE_ESCURO, textColor: 255 },
+    columnStyles: { 5: { fontStyle: 'bold' } },
+    didDrawCell: (data) => {
+      if (data.section !== 'body' || data.column.index !== 0) return;
+      info[data.row.index] = {
+        page: doc.internal.getCurrentPageInfo().pageNumber,
+        y: data.cell.y,
+        fundo: doc.internal.pageSize.getHeight() - data.settings.margin.bottom,
+      };
+    },
+    didParseCell: (data) => {
+      if (data.section !== 'body') return;
+      const m = meta[data.row.index];
+      if (!m || m.t !== 'item') return;
+      if (data.column.index === 4){
+        const c = atCategoriaLinha(m.d, hojeZerado);
+        if (c){ data.cell.styles.textColor = AT_COR_VALIDADE[c]; data.cell.styles.fontStyle = 'bold'; }
+      }
+      if (data.column.index === 5){
+        data.cell.styles.textColor = data.cell.raw === 'OK' ? [46, 125, 79] : [192, 57, 43];
+      }
+    }
+  });
+  atDesenharRodape(doc, [...pendentes].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    'Produtos sem princípio ativo identificado (cadastrar na tabela de ativos):');
+  return { info, meta };
+}
+
+// ---------- Validades de todas as filiais: tabela agrupada ----------
+// linhas: [{loja, empresa, produto, unidade, quantidade, validade, contadoEm, categoria, tipo, ativo}]
+function desenharValidadesAgrupadas(doc, linhas, startY, esp){
+  const nLoja = {}, nGrupo = {};
+  linhas.forEach(l => {
+    nLoja[l.loja] = (nLoja[l.loja] || 0) + 1;
+    const k = l.loja + '|' + (l.tipo === 'def' ? l.ativo : l.tipo);
+    nGrupo[k] = (nGrupo[k] || 0) + 1;
+  });
+  const corpo = [], meta = [], info = [];
+  const pendentes = new Set();
+  let lojaAtual = null, grupoAtual = null;
+  const barra = (k, conteudo) => {
+    if (esp[k]){ corpo.push(atLinhaEspacador(5, esp[k])); meta.push({ t: 'esp', k }); }
+    corpo.push(conteudo); meta.push({ t: 'bar', k });
+  };
+  linhas.forEach(l => {
+    if (l.loja !== lojaAtual){
+      lojaAtual = l.loja; grupoAtual = null;
+      barra('l:' + l.loja, atBarra(`${l.empresa}   (${atItens(nLoja[l.loja])})`, 5, AT_VERDE_ESCURO, 255, 9.5));
+    }
+    const grupo = l.tipo === 'def' ? l.ativo : l.tipo;
+    if (grupo !== grupoAtual){
+      grupoAtual = grupo;
+      const n = nGrupo[l.loja + '|' + grupo], k = 'g:' + l.loja + '|' + grupo;
+      if (l.tipo === 'def'){
+        const a = l.ativo === 'A DEFINIR';
+        barra(k, atBarra(`${l.ativo}   (${atItens(n)})`, 5, a ? AT_AMBAR : AT_VERDE_CLARO, a ? AT_AMBAR_TXT : AT_VERDE_ESCURO, 9));
+      } else if (l.tipo === 'outros'){
+        barra(k, atBarra(`OUTROS PRODUTOS   (${atItens(n)})`, 5, AT_VERDE_CLARO, AT_VERDE_ESCURO, 9));
+      } else {
+        barra(k, atBarra(`SEM CATEGORIA   (${atItens(n)})`, 5, AT_AMBAR, AT_AMBAR_TXT, 9));
+      }
+    }
+    if (l.tipo === 'sem' || l.ativo === 'A DEFINIR') pendentes.add(`${atBaseNome(l.produto)} (${l.empresa})`);
+    corpo.push([
+      l.produto, l.unidade, formatarQtd(l.quantidade),
+      new Date(l.validade + 'T00:00:00').toLocaleDateString('pt-BR'),
+      new Date(l.contadoEm).toLocaleDateString('pt-BR'),
+    ]);
+    meta.push({ t: 'item', categoria: l.categoria });
+  });
+
+  doc.autoTable({
+    startY,
+    head: [['Produto', 'Un', 'Qtd', 'Validade', 'Contado em']],
+    body: corpo,
+    styles: { fontSize: 8.5, cellPadding: { top: 2.2, bottom: 2.2, left: 1.5, right: 1.5 } },
+    headStyles: { fillColor: [29, 78, 137], textColor: 255 },
+    columnStyles: { 0: { cellWidth: 86 }, 1: { cellWidth: 16 }, 2: { cellWidth: 20 }, 3: { cellWidth: 30 }, 4: { cellWidth: 30 } },
+    didDrawCell: (data) => {
+      if (data.section !== 'body' || data.column.index !== 0) return;
+      info[data.row.index] = {
+        page: doc.internal.getCurrentPageInfo().pageNumber,
+        y: data.cell.y,
+        fundo: doc.internal.pageSize.getHeight() - data.settings.margin.bottom,
+      };
+    },
+    didParseCell: (data) => {
+      if (data.section !== 'body' || data.column.index !== 3) return;
+      const m = meta[data.row.index];
+      if (m && m.t === 'item'){ data.cell.styles.textColor = AT_COR_VALIDADE[m.categoria]; data.cell.styles.fontStyle = 'bold'; }
+    }
+  });
+  atDesenharRodape(doc, [...pendentes].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    'Produtos sem princípio ativo/categoria identificados (cadastrar na tabela):');
+  return { info, meta };
+}
+
+
+// --- relatório de produtos vencidos (só HOJE, respeitando o filtro de loja atual) ---
+document.getElementById('btn-relatorio-vencidos').addEventListener('click', async () => {
+  const loja = document.getElementById('filtro-loja').value;
+  if (!loja){
+    alert('Escolha uma loja no filtro acima antes de gerar o PDF.');
+    return;
+  }
+
+  const btn = document.getElementById('btn-relatorio-vencidos');
+  btn.disabled = true;
+  btn.textContent = 'Gerando PDF...';
+
+  try {
+    const hoje = new Date();
+    const inicioDia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).toISOString();
+    const url = `${SUPABASE_URL}/rest/v1/conferencias?select=*&loja=eq.${loja}&criado_em=gte.${inicioDia}&order=produto.asc`;
+    const resp = await fetch(url, { headers: headers() });
+    const dadosTodos = await resp.json();
+    // sub-grupo + tabela de ativos (agrupamento do PDF)
+    const prep = await atPrepararDados(loja);
+
+    const hojeZerado = new Date();
+    hojeZerado.setHours(0, 0, 0, 0);
+
+    // explode cada produto nos seus lotes (produtos antigos sem "lotes"
+    // caem no fallback de 1 lote só, usando a validade/quantidade que já
+    // tinham) e fica só com os lotes efetivamente vencidos. Cada lote vira
+    // uma linha no formato completo de sempre (Sistema/Contado/Situação),
+    // usando a quantidade DO LOTE em "Contado" (não o total do produto) —
+    // assim mantém as colunas completas mas mostra exatamente quanto
+    // daquele lote específico está vencido.
+    const linhasVencidas = [];
+    dadosTodos.forEach(d => {
+      const lotesEfetivos = (Array.isArray(d.lotes) && d.lotes.length)
+        ? d.lotes
+        : [{ quantidade: d.quantidade_contada, validade: d.validade }];
+      lotesEfetivos.forEach(l => {
+        if (l.validade && new Date(l.validade + 'T00:00:00') < hojeZerado){
+          linhasVencidas.push({
+            produto: d.produto,
+            unidade: d.unidade,
+            quantidade_sistema: d.quantidade_sistema,
+            quantidade_contada: l.quantidade,
+            validade: l.validade,
+            diferenca: 0,
+          });
+        }
+      });
+    });
+    linhasVencidas.sort((a, b) => a.produto.localeCompare(b.produto, 'pt-BR'));
+
+    if (!linhasVencidas.length){
+      alert('Nenhum produto vencido encontrado hoje para essa loja.');
+      return;
+    }
+
+    const dataFormatada = hoje.toLocaleDateString('pt-BR');
+    const empresa = dadosTodos[0].empresa;
+
+    const { jsPDF } = window.jspdf;
+    const novoDocComCabecalho = () => {
+      const d0 = new jsPDF();
+      d0.setFillColor(192, 57, 43);
+      d0.rect(0, 0, 210, 28, 'F');
+      d0.setTextColor(255, 255, 255);
+      d0.setFontSize(16);
+      d0.setFont(undefined, 'bold');
+      d0.text('Relatório de Vencidos', 14, 12);
+      d0.setFontSize(10);
+      d0.setFont(undefined, 'normal');
+      d0.text(`Loja: ${empresa}`, 14, 19);
+      d0.text(`Data: ${dataFormatada}`, 14, 25);
+      d0.setTextColor(0, 0, 0);
+      d0.setFontSize(10);
+      d0.text(`Total de itens vencidos: ${linhasVencidas.length}`, 14, 36);
+      return d0;
+    };
+
+    // agrupado por princípio ativo (mesmo padrão da conferência); se algo
+    // der errado no agrupamento, cai na tabela simples de sempre
+    let doc;
+    try {
+      doc = atMontarSemTituloOrfao((esp) => {
+        const d0 = novoDocComCabecalho();
+        const r = desenharTabelaAgrupada(d0, linhasVencidas, 41, { loja, indice: prep.indice }, esp);
+        return { doc: d0, info: r.info, meta: r.meta };
+      }).doc;
+    } catch(errAgrupar){
+      console.error('agrupamento falhou, usando tabela simples', errAgrupar);
+      doc = novoDocComCabecalho();
+      desenharTabelaSituacao(doc, linhasVencidas, 41);
+    }
+
+    const nomeArquivo = `vencidos_${empresa.replace(/\s+/g,'_')}_${dataFormatada.replace(/\//g,'-')}.pdf`;
+    await gerarPdfECompartilhar(doc, nomeArquivo, `Vencidos - ${empresa} - ${dataFormatada}`);
+  } catch(e){
+    alert('Erro ao gerar o PDF. Tente de novo.');
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚠️ Relatório de Vencidos (gerar PDF)';
+  }
+});
+
+
+// --- relatório unificado de validades (TODAS as filiais): vencidos + a vencer
+// (este ano e ano seguinte), usando a contagem mais recente de cada produto
+// em cada loja ---
+async function buscarTodasConferencias(aoProgredir){
+  // busca as páginas de 1000 em lotes de 4 ao mesmo tempo (bem mais rápido
+  // que uma por vez); para quando alguma página vier incompleta
+  const tamanho = 1000, paralelas = 4, maxPaginas = 40;
+  const todas = [];
+  for (let ini = 0; ini < maxPaginas; ini += paralelas){
+    const paginas = [];
+    for (let i = ini; i < ini + paralelas; i++){
+      const url = `${SUPABASE_URL}/rest/v1/conferencias?select=loja,empresa,produto,unidade,quantidade_sistema,quantidade_contada,validade,lotes,criado_em&order=criado_em.desc&limit=${tamanho}&offset=${i * tamanho}`;
+      paginas.push(fetch(url, { headers: headers() }).then(async r => {
+        if (!r.ok) throw new Error(await r.text());
+        return r.json();
+      }));
+    }
+    const resultados = await Promise.all(paginas);
+    let acabou = false;
+    resultados.forEach(lote => {
+      todas.push(...lote);
+      if (lote.length < tamanho) acabou = true;
+    });
+    if (aoProgredir) aoProgredir(todas.length);
+    if (acabou) break;
+  }
+  return todas;
+}
+
+// estoque atual de todas as lojas (só o que tem saldo no sistema hoje)
+async function buscarEstoqueAtualTodasLojas(){
+  const tamanho = 1000, paralelas = 4, maxPaginas = 40;
+  const todos = [];
+  for (let ini = 0; ini < maxPaginas; ini += paralelas){
+    const paginas = [];
+    for (let i = ini; i < ini + paralelas; i++){
+      const url = `${SUPABASE_URL}/rest/v1/estoque_fisico?select=loja,produto,quantidade&order=loja,produto&limit=${tamanho}&offset=${i * tamanho}`;
+      paginas.push(fetch(url, { headers: headers() }).then(async r => {
+        if (!r.ok) throw new Error(await r.text());
+        return r.json();
+      }));
+    }
+    const resultados = await Promise.all(paginas);
+    let acabou = false;
+    resultados.forEach(lote => {
+      todos.push(...lote);
+      if (lote.length < tamanho) acabou = true;
+    });
+    if (acabou) break;
+  }
+  return todos;
+}
+
+document.getElementById('btn-relatorio-validades').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-relatorio-validades');
+  const textoOriginal = '🌎 Validades de todas as filiais (PDF)';
+  btn.disabled = true;
+  btn.textContent = 'Gerando PDF...';
+
+  try {
+    const [todas, prep] = await Promise.all([
+      buscarTodasConferencias(n => { btn.textContent = `Buscando contagens... (${n})`; }),
+      atPrepararDados(''),
+    ]);
+    if (prep.aviso) alert(prep.aviso);
+    btn.textContent = 'Montando PDF...';
+
+    // fica só com a contagem MAIS RECENTE de cada produto em cada loja
+    // (a lista já vem da mais nova pra mais antiga). O produto é identificado
+    // pelo cadastro do estoque da loja — assim "CLICK (4X5L)" e
+    // "TERBUTILAZINA CLICK (4X5L)" contam como um só.
+    const ultimas = new Map();
+    todas.forEach(d => {
+      const e = atAcharEstoque(prep.indice, d.loja, d.produto);
+      const chave = `${d.loja}||${atChave(e ? e.nome : d.produto)}`;
+      if (!ultimas.has(chave)) ultimas.set(chave, { d, e });
+    });
+
+    const hojeZerado = new Date();
+    hojeZerado.setHours(0, 0, 0, 0);
+    const anoAtual = hojeZerado.getFullYear();
+
+    // só entram produtos que AINDA têm saldo no sistema na loja, ou que foram
+    // contados como "fora do sistema" (sistema = 0, mas existe fisicamente).
+    // Produto que tinha saldo na contagem e depois zerou no sistema (vendido
+    // ou baixado) não aparece mais.
+    const linhas = [];
+    ultimas.forEach(({ d, e }) => {
+      if (!(Number(d.quantidade_sistema) === 0 || (e && e.pos))) return;
+      const cls = atClassificar(d.produto, e && e.sub, e && e.nome);
+      const lotesEfetivos = (Array.isArray(d.lotes) && d.lotes.length)
+        ? d.lotes
+        : [{ quantidade: d.quantidade_contada, validade: d.validade }];
+      lotesEfetivos.forEach(l => {
+        if (!l.validade) return;
+        const categoria = atCategoriaData(l.validade, hojeZerado);
+        if (!categoria) return;
+        linhas.push({
+          loja: d.loja,
+          empresa: NOMES_LOJA[d.loja] || d.empresa || d.loja,
+          produto: d.produto,
+          unidade: d.unidade || '',
+          quantidade: l.quantidade,
+          validade: l.validade,
+          contadoEm: d.criado_em,
+          categoria,
+          tipo: cls.tipo,
+          ativo: cls.ativo,
+        });
+      });
+    });
+
+    if (!linhas.length){
+      alert('Nenhum produto vencido ou a vencer encontrado nas contagens.');
+      return;
+    }
+
+    // por loja; dentro da loja: defensivos por princípio ativo (A DEFINIR por
+    // último), depois os outros produtos, depois os sem categoria; em cada
+    // grupo a validade mais urgente primeiro
+    linhas.sort((a, b) =>
+      a.loja.localeCompare(b.loja) ||
+      atCompararGrupo(a, b) ||
+      a.validade.localeCompare(b.validade) ||
+      a.produto.localeCompare(b.produto, 'pt-BR'));
+
+    const contagem = { vencido: 0, esteAno: 0, proximoAno: 0 };
+    linhas.forEach(l => contagem[l.categoria]++);
+
+    const dataFormatada = new Date().toLocaleDateString('pt-BR');
+    const { jsPDF } = window.jspdf;
+    const novoDocComCabecalho = () => {
+      const d0 = new jsPDF();
+      d0.setFillColor(29, 78, 137);
+      d0.rect(0, 0, 210, 28, 'F');
+      d0.setTextColor(255, 255, 255);
+      d0.setFontSize(16);
+      d0.setFont(undefined, 'bold');
+      d0.text('Relatório de Validades - Todas as Filiais', 14, 12);
+      d0.setFontSize(10);
+      d0.setFont(undefined, 'normal');
+      d0.text(`Data: ${dataFormatada}`, 14, 19);
+      d0.text('Contagem mais recente de cada produto (sem os que já zeraram no sistema)', 14, 25);
+      d0.setTextColor(0, 0, 0);
+      d0.setFontSize(10);
+      d0.text(
+        `Vencidos: ${contagem.vencido}   |   Vencem em ${anoAtual}: ${contagem.esteAno}   |   Vencem em ${anoAtual + 1}: ${contagem.proximoAno}`,
+        14, 36);
+      desenharLegendaCores(d0, 40);
+      return d0;
+    };
+
+    const doc = atMontarSemTituloOrfao((esp) => {
+      const d0 = novoDocComCabecalho();
+      const r = desenharValidadesAgrupadas(d0, linhas, 47, esp);
+      return { doc: d0, info: r.info, meta: r.meta };
+    }).doc;
+
+    const nomeArquivo = `validades_todas_filiais_${dataFormatada.replace(/\//g,'-')}.pdf`;
+    await gerarPdfECompartilhar(doc, nomeArquivo, `Validades - Todas as filiais - ${dataFormatada}`);
+  } catch(e){
+    alert('Erro ao gerar o PDF. Tente de novo.');
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = textoOriginal;
+  }
+});
+
+// --- modal de aviso de produtos ainda não contados ---
+function mostrarModalFaltantes(faltantes){
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal-card">
+        <h3>⚠️ ${faltantes.length} produto${faltantes.length === 1 ? '' : 's'} ainda não contado${faltantes.length === 1 ? '' : 's'}</h3>
+        <p class="modal-sub">Esses produtos existem no sistema pra essa loja mas ainda não foram contados hoje:</p>
+        <div class="modal-lista">
+          ${faltantes.map(f => `<div class="modal-item"><span>${f.produto}</span><span>${f.unidade || ''}</span></div>`).join('')}
+        </div>
+        <div class="modal-botoes">
+          <button class="modal-btn-voltar">Voltar e contar</button>
+          <button class="modal-btn-continuar">Gerar mesmo assim</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('.modal-btn-voltar').onclick = () => { overlay.remove(); resolve(false); };
+    overlay.querySelector('.modal-btn-continuar').onclick = () => { overlay.remove(); resolve(true); };
+  });
+}
+
+// --- finalizar conferência: gerar PDF ---
+document.getElementById('btn-pdf').addEventListener('click', async () => {
+  const loja = document.getElementById('filtro-loja').value;
+  if (!loja){
+    alert('Escolha uma loja no filtro acima antes de gerar o PDF.');
+    return;
+  }
+
+  const btn = document.getElementById('btn-pdf');
+  btn.disabled = true;
+  btn.textContent = 'Gerando PDF...';
+
+  try {
+    // pega todas as conferências dessa loja feitas HOJE
+    const hoje = new Date();
+    const inicioDia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).toISOString();
+
+    const url = `${SUPABASE_URL}/rest/v1/conferencias?select=*&loja=eq.${loja}&criado_em=gte.${inicioDia}&order=produto.asc`;
+    const resp = await fetch(url, { headers: headers() });
+    const dados = await resp.json();
+
+    if (!dados.length){
+      alert('Nenhuma conferência encontrada hoje para essa loja.');
+      return;
+    }
+
+    // checa se falta contar algum produto que existe no sistema pra essa loja
+    // (traz junto o sub-grupo e a tabela de princípios ativos, usados no agrupamento do PDF)
+    const prep = await atPrepararDados(loja);
+    const todosProdutos = prep.estoque;
+    const contadosHoje = new Set(dados.map(d => d.produto));
+    const faltantes = todosProdutos.filter(p => !contadosHoje.has(p.produto));
+
+    if (faltantes.length){
+      const prosseguir = await mostrarModalFaltantes(faltantes);
+      if (!prosseguir){
+        btn.disabled = false;
+        btn.textContent = '📄 Finalizar conferência (gerar PDF)';
+        return;
+      }
+    }
+
+    const conferente = dados[dados.length - 1].encarregado; // último a contar nessa loja hoje
+    const dataFormatada = hoje.toLocaleDateString('pt-BR');
+    const empresa = dados[0].empresa;
+
+    const { jsPDF } = window.jspdf;
+    const hojeZerado = new Date();
+    hojeZerado.setHours(0, 0, 0, 0);
+    const vencidosCount = dados.filter(d => {
+      const dataValidade = d.validade ? new Date(d.validade + 'T00:00:00') : null;
+      return !!(dataValidade && dataValidade < hojeZerado);
+    }).length;
+    const total = dados.length;
+    const divergentes = dados.filter(d => d.diferenca !== 0).length;
+
+    // cabeçalho + resumo + legenda (repetido a cada montagem do PDF)
+    const novoDocComCabecalho = () => {
+      const d0 = new jsPDF();
+      d0.setFillColor(15, 61, 46);
+      d0.rect(0, 0, 210, 28, 'F');
+      d0.setTextColor(255, 255, 255);
+      d0.setFontSize(16);
+      d0.setFont(undefined, 'bold');
+      d0.text('Conferência de Estoque', 14, 12);
+      d0.setFontSize(10);
+      d0.setFont(undefined, 'normal');
+      d0.text(`Loja: ${empresa}`, 14, 19);
+      d0.text(`Conferente: ${conferente}   |   Data: ${dataFormatada}`, 14, 25);
+      d0.setTextColor(0, 0, 0);
+      d0.setFontSize(10);
+      d0.text(`Total de itens conferidos: ${total}   |   Divergências: ${divergentes}   |   Vencidos: ${vencidosCount}`, 14, 36);
+      desenharLegendaCores(d0, 40);
+      return d0;
+    };
+
+    // tabela agrupada por princípio ativo (produtos com mais de um lote
+    // aparecem em linhas separadas, sem afetar os totais do resumo acima).
+    // Se algo der errado no agrupamento, cai na tabela simples de sempre.
+    let doc;
+    try {
+      doc = atMontarSemTituloOrfao((esp) => {
+        const d0 = novoDocComCabecalho();
+        const r = desenharTabelaAgrupada(d0, explodirPorLote(dados), 47, { loja, indice: prep.indice }, esp);
+        return { doc: d0, info: r.info, meta: r.meta };
+      }).doc;
+    } catch(errAgrupar){
+      console.error('agrupamento falhou, usando tabela simples', errAgrupar);
+      doc = novoDocComCabecalho();
+      desenharTabelaSituacao(doc, explodirPorLote(dados), 47);
+    }
+
+    const nomeArquivo = `conferencia_${empresa.replace(/\s+/g,'_')}_${dataFormatada.replace(/\//g,'-')}.pdf`;
+
+    // o PDF já foi gerado com sucesso aqui, então finaliza a sessão
+    // independentemente do usuário concluir ou cancelar o compartilhamento
+    marcarFinalizada(loja);
+    carregarConferencias();
+    atualizarResumoDia();
+
+    await gerarPdfECompartilhar(doc, nomeArquivo, `Conferência - ${empresa} - ${dataFormatada}`);
+  } catch(e){
+    alert('Erro ao gerar o PDF. Tente de novo.');
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📄 Finalizar conferência (gerar PDF)';
+  }
+});
+
+// --- mostra quando o estoque_fisico da loja selecionada foi atualizado
+// pela última vez (específico daquela loja, já que agora cada loja pode
+// ser atualizada independente das outras) ---
+async function mostrarUltimaAtualizacao(loja){
+  const el = document.getElementById('estoque-atualizado');
+  if (!loja){
+    el.textContent = '';
+    return;
+  }
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/estoque_fisico?select=atualizado_em&loja=eq.${loja}&order=atualizado_em.desc&limit=1`;
+    const resp = await fetch(url, { headers: headers() });
+    const dados = await resp.json();
+    if (dados.length){
+      const dataObj = new Date(dados[0].atualizado_em);
+      const data = dataObj.toLocaleDateString('pt-BR');
+      const hora = dataObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      el.textContent = `Estoque dessa loja atualizado em ${data} às ${hora}`;
+    } else {
+      el.textContent = 'Estoque dessa loja ainda não foi atualizado';
+    }
+  } catch(e){ /* silencioso, não é crítico */ }
+}
+mostrarUltimaAtualizacao(selectLoja.value);
+
+// --- aviso discreto: produtos defensivos sem princípio ativo na tabela ---
+// (só aparece quando existe pendência; leva à tela de cadastro)
+document.getElementById('btn-ativos-pendentes').addEventListener('click', () => {
+  window.location.href = 'cadastrar-ativos.html';
+});
+async function atualizarPendentesAtivos(){
+  try {
+    const prep = await atPrepararDados('');
+    const pendentes = new Set();
+    prep.estoque.forEach(e => {
+      if (!e.subgrupo || !(Number(e.quantidade) > 0)) return;
+      const c = atClassificar(e.produto, e.subgrupo);
+      if (c.tipo === 'def' && c.ativo === 'A DEFINIR') pendentes.add(atBaseNome(e.produto));
+    });
+    const btn = document.getElementById('btn-ativos-pendentes');
+    if (pendentes.size){
+      btn.textContent = `🧪 Ativos sem cadastro (${pendentes.size}) — cadastrar`;
+      btn.style.display = 'block';
+    } else {
+      btn.style.display = 'none';
+    }
+  } catch(e){ /* silencioso, não é crítico */ }
+}
+setTimeout(atualizarPendentesAtivos, 2500);
+
+// inicializa
+if (selectLoja.value){
+  document.getElementById('filtro-loja').value = selectLoja.value;
+}
+resetarLotes();
+validarFormulario();
+carregarConferencias();
+atualizarResumoDia();
+</script>
+
+</body>
+</html>
