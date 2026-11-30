@@ -114,6 +114,7 @@
   .btn-whats{background:#25d366; color:#fff; box-shadow:0 4px 12px rgba(37,211,102,.3);}
   .btn-vencidos{background:var(--vermelho); color:#fff; box-shadow:0 4px 12px rgba(192,57,43,.3);}
   .btn-validades{background:#1d4e89; color:#fff; box-shadow:0 4px 12px rgba(29,78,137,.3);}
+  .btn-ativos{background:#fff8e1; color:#6e5500; border:1px solid #e6c862; box-shadow:none; font-size:13px; padding:11px 14px;}
   .btn-pdf{background:var(--dourado); color:#3a2f00; box-shadow:0 4px 12px rgba(201,162,39,.3);}
 
   .rec-item{
@@ -355,6 +356,7 @@
     <button class="btn-pdf" id="btn-pdf">📄 Finalizar conferência (gerar PDF)</button>
     <button class="btn-vencidos" id="btn-relatorio-vencidos" style="display:none;">⚠️ Relatório de Vencidos (gerar PDF)</button>
     <button class="btn-validades" id="btn-relatorio-validades">🌎 Validades de todas as filiais (PDF)</button>
+    <button class="btn-ativos" id="btn-ativos-pendentes" style="display:none;">🧪 Ativos sem cadastro</button>
   </div>
 
 </div>
@@ -1239,6 +1241,476 @@ async function gerarPdfECompartilhar(doc, nomeArquivo, tituloCompartilhar){
   }
 }
 
+// ============================================================
+// PRINCÍPIOS ATIVOS — núcleo compartilhado (igual na Conferência e no Cadastro)
+// Ordem de busca: tabela ativos_produto (pelo nome da marca) -> ativo digitado
+// no começo do nome / marcas conhecidas / ativos já cadastrados na tabela -> sem ativo
+// ============================================================
+const AT_DEFENSIVOS = ['HERBICIDAS','INSETICIDAS','FUNGICIDAS'];
+
+function atSemAcento(s){
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+}
+
+// grafias diferentes -> uma só (a escolhida é a que aparece nos relatórios)
+const AT_ALIAS = {
+  'ZETACIPERMETRINA':'ZETA-CIPERMETRINA','CYANTRANILIPROLE':'CIANTRANILIPROLE',
+  'FLUROXIPIR-METILICO':'FLUROXIPIR','LUFENURON':'LUFENUROM','DIQUATE':'DIQUAT',
+  'CLORATALONIL':'CLOROTALONIL','TEBUCONAZOLE':'TEBUCONAZOL','PROPICONAZOLE':'PROPICONAZOL',
+  'CARFENTRAZONA-ETILICA':'CARFENTRAZONA','ABAMECTIN':'ABAMECTINA'
+};
+// primeira palavra do nome -> ativo
+const AT_ATIVOS = {
+  '2,4D':'2,4-D','ACEFATO':'ACEFATO','ACETAMIPRIDO':'ACETAMIPRIDO','ATRAZINA':'ATRAZINA',
+  'BIFENTRINA':'BIFENTRINA','CARFENTRAZONA':'CARFENTRAZONA','CARFENTRAZONA-ETILICA':'CARFENTRAZONA',
+  'CIPERMETRINA':'CIPERMETRINA','CLETODIM':'CLETODIM','CLORANTRANILIPROLE':'CLORANTRANILIPROLE',
+  'CLORATALONIL':'CLOROTALONIL','CLOROTALONIL':'CLOROTALONIL','CLORFENAPIR':'CLORFENAPIR',
+  'CLORIMUROM':'CLORIMUROM','CLORPIRIFOS':'CLORPIRIFOS','DIFENOCONAZOL':'DIFENOCONAZOL',
+  'DIQUAT':'DIQUAT','DIQUATE':'DIQUAT','ETIPROLE':'ETIPROLE','FENPROPIDINA':'FENPROPIDINA',
+  'FIPRONIL':'FIPRONIL','FLUAZINAM':'FLUAZINAM','FLUMIOXAZINA':'FLUMIOXAZINA','GLIFOSATO':'GLIFOSATO',
+  'GLUFOSINATO':'GLUFOSINATO','HALOXIFOPE':'HALOXIFOPE','IMAZETAPIR':'IMAZETAPIR',
+  'IMIDACLOPRIDO':'IMIDACLOPRIDO','INDOXACARBE':'INDOXACARBE','LAMBDA-CIALOTRINA':'LAMBDA-CIALOTRINA',
+  'LUFENUROM':'LUFENURON','LUFENURON':'LUFENURON','MANCOZEBE':'MANCOZEBE','MESOTRIONA':'MESOTRIONA',
+  'METOMIL':'METOMIL','METSULFURON':'METSULFURON','PIRIPROXIFEN':'PIRIPROXIFEN','PROCIMIDONA':'PROCIMIDONA',
+  'PROPICONAZOL':'PROPICONAZOL','PROPICONAZOLE':'PROPICONAZOL','S-METOLACLORO':'S-METOLACLORO',
+  'TEBUCONAZOLE':'TEBUCONAZOL','TIAFENACIL':'TIAFENACIL','TRICLOPIR':'TRICLOPIR',
+  'TIAMETOXAM':'TIAMETOXAM','DELTAMETRINA':'DELTAMETRINA','ZETACIPERMETRINA':'ZETA-CIPERMETRINA',
+  'CIANTRANILIPROLE':'CIANTRANILIPROLE','CYANTRANILIPROLE':'CIANTRANILIPROLE'
+};
+// marcas comerciais sem o ativo no nome (só as de ativo único)
+const AT_MARCAS = {
+  'ACTARA':'TIAMETOXAM','CRUISER':'TIAMETOXAM','DECIS':'DELTAMETRINA','REGLONE':'DIQUAT',
+  'PREMIO':'CLORANTRANILIPROLE','DUAL':'S-METOLACLORO','MUSTANG':'ZETA-CIPERMETRINA',
+  'VERTIMEC':'ABAMECTINA','FORTENZA':'CIANTRANILIPROLE','VERIMARK':'CIANTRANILIPROLE',
+  'TOPIK':'CLODINAFOPE','GESAPRIM':'ATRAZINA'
+};
+// fertilizantes, biológicos, adjuvantes e afins (não têm princípio ativo)
+const AT_OUTROS = /FERTILIZANTE|^INOC\b|INOCULANTE|BIOLOGIC|^REG\. DE CRESCIMENTO|^BORO\b|^CONCENTRAT\b|^NITRON\b|^NITAMIN\b|^WETCIT\b|ADJUVANTE/;
+
+const AT = { tabela: {}, aprendidos: {}, linhas: [] };
+
+function atCanon(a){
+  a = atSemAcento(a);
+  return AT_ALIAS[a] || a;
+}
+
+// nome sem embalagem "(4X5L)" no final e sem "- 840" / "- BART- 123"
+function atBaseNome(n){
+  return atSemAcento(n)
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/\s*-\s*\d+.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function atTextoAtivos(lista){
+  return lista.slice().sort((a, b) => a.localeCompare(b, 'pt-BR')).join(' + ');
+}
+
+// recebe as linhas da tabela ativos_produto: [{nome_base, ativos}]
+function atCarregar(linhas){
+  AT.linhas = linhas || [];
+  AT.tabela = {};
+  AT.aprendidos = {};
+  AT.linhas.forEach(l => {
+    const chave = atBaseNome(l.nome_base);
+    const lista = String(l.ativos || '').split('+').map(x => atCanon(x)).filter(Boolean);
+    if (!chave || !lista.length) return;
+    AT.tabela[chave] = [...new Set(lista)];
+    // ativo único cadastrado: qualquer produto que COMECE com esse ativo
+    // passa a ser reconhecido sozinho (ex.: "TOLPIRALATE OUTRA MARCA")
+    if (lista.length === 1){
+      const primeira = lista[0].split(' ')[0];
+      if (!AT_ATIVOS[primeira] && !AT_MARCAS[primeira]) AT.aprendidos[primeira] = lista[0];
+    }
+  });
+}
+
+async function atBuscarTabela(){
+  const url = `${SUPABASE_URL}/rest/v1/ativos_produto?select=nome_base,ativos&limit=5000`;
+  const resp = await fetch(url, { headers: headers() });
+  if (!resp.ok) throw new Error(await resp.text());
+  return resp.json();
+}
+
+// devolve {ativos:[...], fonte} ou null quando não identifica o ativo
+function atResolver(nome){
+  const base = atBaseNome(nome);
+  const tk = base.split(' ');
+  for (let k = 0; k <= 2 && k < tk.length; k++){
+    const t = AT.tabela[tk.slice(k).join(' ')];
+    if (t) return { ativos: t.slice(), fonte: k ? 'tabela (sem prefixo)' : 'tabela' };
+  }
+  const n = atSemAcento(nome);
+  if (!AT_OUTROS.test(n)){
+    const primeira = n.split(/\s+/)[0];
+    const a = AT_ATIVOS[primeira] || AT_MARCAS[primeira] || AT.aprendidos[primeira];
+    if (a) return { ativos: [atCanon(a)], fonte: 'nome' };
+  }
+  return null;
+}
+
+// classifica um produto para o relatório:
+//  tipo 'def'    -> defensivo (ativo = "A + B" ou 'A DEFINIR')
+//  tipo 'outros' -> todos os demais (fertilizantes, biológicos...)
+//  tipo 'sem'    -> sem dado de sub-grupo e sem ativo identificado
+function atClassificar(nome, sub, nomeAlt){
+  const s = atSemAcento(sub);
+  const r = atResolver(nome) || (nomeAlt ? atResolver(nomeAlt) : null);
+  const ativo = r ? atTextoAtivos(r.ativos) : null;
+  if (s){
+    if (AT_DEFENSIVOS.includes(s)) return { tipo: 'def', ativo: ativo || 'A DEFINIR' };
+    // demais produtos: ficam agrupados pelo próprio sub-grupo do Siagri
+    return { tipo: 'outros', ativo: String(sub).trim().toUpperCase() };
+  }
+  if (ativo) return { tipo: 'def', ativo };
+  // sem sub-grupo (ex.: produto contado que já saiu do estoque): fertilizante,
+  // biológico, inoculante e adjuvante são reconhecidos pelo nome
+  if (AT_OUTROS.test(atSemAcento(nome)) || (nomeAlt && AT_OUTROS.test(atSemAcento(nomeAlt)))) return { tipo: 'outros', ativo: 'SEM SUB-GRUPO' };
+  return { tipo: 'sem', ativo: null };
+}
+
+// --- ligação entre nomes: o nome do estoque às vezes traz o ativo na frente
+// ("TERBUTILAZINA CLICK") e o da contagem não (ou o contrário). A chave ignora
+// pontuação e, se preciso, tenta sem 1 ou 2 palavras do começo. ---
+// tira "- 840" / "- BART- 123" / "- (ATIVO)" do final (igual ao nomeBaseProduto do app),
+// mas MANTÉM a embalagem "(4X5L)" — embalagens diferentes são produtos diferentes
+function atNomeSemCodigo(produto){
+  let d = String(produto || '').trim();
+  let mudou = true;
+  while (mudou){
+    mudou = false;
+    const a = d.replace(/\s*-\s*\([^)]*\)\s*$/, '');
+    const b = a.replace(/\s*-\s*(?:BART-\s*)?\d{2,4}\s*$/i, '');
+    if (b !== d){ d = b; mudou = true; }
+  }
+  return d.trim();
+}
+function atChave(nome){
+  return atSemAcento(atNomeSemCodigo(nome)).replace(/[^0-9A-Z]+/g, ' ').trim();
+}
+function atVariantes(nome){
+  const tk = atChave(nome).split(' ');
+  const out = [tk.join(' ')];
+  for (let k = 1; k <= 2 && k < tk.length; k++){
+    const v = tk.slice(k).join(' ');
+    // o que sobra precisa ter ao menos uma palavra de nome (não só a embalagem "4X5L")
+    if (tk.slice(k).some(t => !/^\d+(X\d+)?[A-Z]{0,3}$/.test(t))) out.push(v);
+  }
+  return out;
+}
+// linhas de estoque_fisico -> índice {exato, variantes}
+function atIndiceEstoque(linhas){
+  const exato = new Map(), variante = new Map();
+  (linhas || []).forEach(e => {
+    const vs = atVariantes(e.produto);
+    const pos = Number(e.quantidade) > 0;
+    vs.forEach((v, i) => {
+      const chave = `${e.loja || ''}||${v}`;
+      const alvo = i === 0 ? exato : variante;
+      const atual = alvo.get(chave);
+      if (atual){
+        atual.pos = atual.pos || pos;
+        if (!atual.sub && e.subgrupo) atual.sub = e.subgrupo;
+      } else {
+        alvo.set(chave, { pos, sub: e.subgrupo || null, nome: e.produto });
+      }
+    });
+  });
+  return { exato, variante };
+}
+// acha a linha do estoque de um produto contado
+function atAcharEstoque(indice, loja, produto){
+  const vs = atVariantes(produto);
+  for (const v of vs){ const x = indice.exato.get(`${loja}||${v}`); if (x) return x; }
+  for (const v of vs){ const x = indice.variante.get(`${loja}||${v}`); if (x) return x; }
+  return null;
+}
+
+// busca páginas de 1000 (4 ao mesmo tempo). Se a coluna subgrupo ainda não
+// existir no banco, repete sem ela (o relatório cai em "SEM CATEGORIA")
+async function atBuscarEstoque(filtroLoja){
+  const tamanho = 1000, paralelas = 4, maxPaginas = 40;
+  async function varrer(colunas){
+    const todos = [];
+    for (let ini = 0; ini < maxPaginas; ini += paralelas){
+      const paginas = [];
+      for (let i = ini; i < ini + paralelas; i++){
+        const url = `${SUPABASE_URL}/rest/v1/estoque_fisico?select=${colunas}${filtroLoja ? `&loja=eq.${filtroLoja}` : ''}&order=loja,produto&limit=${tamanho}&offset=${i * tamanho}`;
+        paginas.push(fetch(url, { headers: headers() }).then(async r => {
+          if (!r.ok) throw new Error(await r.text());
+          return r.json();
+        }));
+      }
+      const resultados = await Promise.all(paginas);
+      let acabou = false;
+      resultados.forEach(lote => { todos.push(...lote); if (lote.length < tamanho) acabou = true; });
+      if (acabou) break;
+    }
+    return todos;
+  }
+  try { return await varrer('loja,produto,unidade,quantidade,subgrupo'); }
+  catch(e){ console.warn('subgrupo indisponível, seguindo sem ele', e); return varrer('loja,produto,unidade,quantidade'); }
+}
+
+// tabela de ativos + estoque (com sub-grupo) de uma vez
+async function atPrepararDados(filtroLoja){
+  let aviso = '';
+  try { atCarregar(await atBuscarTabela()); }
+  catch(e){ console.warn('tabela de ativos indisponível', e); atCarregar([]); aviso = 'Não consegui ler a tabela de princípios ativos; produtos com mais de um ativo podem sair em "A DEFINIR".'; }
+  const estoque = await atBuscarEstoque(filtroLoja);
+  return { estoque, indice: atIndiceEstoque(estoque), aviso };
+}
+
+const AT_COR_VALIDADE = { vencido:[192,57,43], esteAno:[138,109,0], proximoAno:[29,78,137] };
+const AT_VERDE_ESCURO = [15,61,46], AT_VERDE_CLARO = [217,232,225], AT_AMBAR = [250,238,205], AT_AMBAR_TXT = [110,85,0];
+
+function atItens(n){ return `${n} ${n === 1 ? 'item' : 'itens'}`; }
+
+// Gera o PDF repetidas vezes até nenhuma barra de título ficar sozinha no
+// fim de uma página (a barra e a primeira linha dela sempre juntas).
+// montar(esp) -> {doc, info, meta}; esp = alturas de "espaçadores" por barra
+function atMontarSemTituloOrfao(montar, maxPassos){
+  let esp = {}, res;
+  for (let p = 0; p < (maxPassos || 14); p++){
+    res = montar(esp);
+    const novo = Object.assign({}, esp);
+    let mudou = false;
+    // 1) espaçador que ficou velho (não chega mais até o fim da página, ou não
+    //    coube e foi parar no topo da seguinte): tira
+    res.meta.forEach((m, i) => {
+      if (m.t !== 'esp') return;
+      const a = res.info[i], antes = res.info[i - 1];
+      if (!a) return;
+      const sobrou = a.fundo - (a.y + (esp[m.k] || 0));
+      if ((antes && a.page > antes.page) || sobrou > 1.5){ delete novo[m.k]; mudou = true; }
+    });
+    // 2) barra no fim da página com a primeira linha de verdade na seguinte: empurra a barra
+    if (!mudou){
+      res.meta.forEach((m, i) => {
+        if (m.t !== 'bar') return;
+        let j = i + 1;
+        while (res.meta[j] && res.meta[j].t === 'esp') j++;
+        const a = res.info[i], b = res.info[j];
+        if (!a || !b || b.page <= a.page) return;
+        novo[m.k] = (esp[m.k] || 0) + Math.max(1, a.fundo - a.y - 0.3);
+        mudou = true;
+      });
+    }
+    if (!mudou) break;
+    esp = novo;
+  }
+  return res;
+}
+
+// linha-espaçador (branca, sem borda) usada pela função acima
+function atLinhaEspacador(colunas, altura){
+  return [{ content: '', colSpan: colunas, styles: { minCellHeight: altura, cellPadding: 0, fillColor: [255,255,255], lineWidth: 0, lineColor: [255,255,255] } }];
+}
+
+
+// ============================================================
+// PDFs AGRUPADOS POR PRINCÍPIO ATIVO (padrão "outros juntos verde")
+// ============================================================
+function atCategoriaData(v, hojeZerado){
+  if (!v) return null;
+  const dt = new Date(v + 'T00:00:00');
+  if (dt < hojeZerado) return 'vencido';
+  const ano = dt.getFullYear(), anoAtual = hojeZerado.getFullYear();
+  if (ano === anoAtual) return 'esteAno';
+  if (ano === anoAtual + 1) return 'proximoAno';
+  return null;
+}
+function atCategoriaLinha(d, hojeZerado){
+  const datas = (Array.isArray(d.lotes) && d.lotes.length > 1) ? d.lotes.map(l => l.validade) : [d.validade];
+  const cats = datas.map(v => atCategoriaData(v, hojeZerado)).filter(Boolean);
+  if (cats.includes('vencido')) return 'vencido';
+  if (cats.includes('esteAno')) return 'esteAno';
+  if (cats.includes('proximoAno')) return 'proximoAno';
+  return null;
+}
+const AT_ORDEM_TIPO = { def: 0, outros: 1, sem: 2 };
+function atCompararGrupo(a, b){
+  if (a.tipo !== b.tipo) return AT_ORDEM_TIPO[a.tipo] - AT_ORDEM_TIPO[b.tipo];
+  if (a.tipo === 'def' || a.tipo === 'outros'){
+    const ultimo = a.tipo === 'def' ? 'A DEFINIR' : 'SEM SUB-GRUPO';
+    const aa = a.ativo === ultimo, bb = b.ativo === ultimo;
+    if (aa !== bb) return aa ? 1 : -1;
+    return a.ativo.localeCompare(b.ativo, 'pt-BR');
+  }
+  return 0;
+}
+function atBarra(texto, colunas, fundo, cor, tamanho){
+  return [{ content: texto, colSpan: colunas, styles: { fillColor: fundo, textColor: cor, fontStyle: 'bold', fontSize: tamanho } }];
+}
+// rodapé (última página) com os produtos que ainda precisam entrar na tabela
+function atDesenharRodape(doc, nomes, titulo){
+  if (!nomes.length) return;
+  const H = doc.internal.pageSize.getHeight();
+  let y = doc.lastAutoTable.finalY + 8;
+  if (y > H - 40){ doc.addPage(); y = 20; }
+  doc.setFontSize(9); doc.setFont(undefined, 'bold'); doc.setTextColor(110, 85, 0);
+  doc.text(titulo, 14, y);
+  doc.setFont(undefined, 'normal'); doc.setTextColor(60, 60, 60);
+  doc.text(doc.splitTextToSize(nomes.join('  •  '), 182), 14, y + 5);
+  doc.setTextColor(0, 0, 0);
+}
+
+// ---------- Conferência: tabela agrupada ----------
+// dados: linhas já separadas por lote; ctx: {loja, indice}; esp: espaçadores
+function desenharTabelaAgrupada(doc, dados, startY, ctx, esp){
+  const hojeZerado = new Date(); hojeZerado.setHours(0, 0, 0, 0);
+  // linha com Sistema 0 e Contado 0 não tem o que conferir: não entra no relatório
+  dados = dados.filter(d => !(Number(d.quantidade_sistema) === 0 && Number(d.quantidade_contada) === 0));
+  const linhas = dados.map(d => {
+    const e = atAcharEstoque(ctx.indice, ctx.loja, d.produto);
+    const c = atClassificar(d.produto, e && e.sub, e && e.nome);
+    return { d, tipo: c.tipo, ativo: c.ativo };
+  });
+  linhas.sort((a, b) => atCompararGrupo(a, b) || a.d.produto.localeCompare(b.d.produto, 'pt-BR'));
+
+  // contagem de PRODUTOS (não de lotes) por grupo
+  const nTipo = {}, nAtivo = {};
+  const vistoT = {}, vistoA = {};
+  linhas.forEach(l => {
+    (vistoT[l.tipo] = vistoT[l.tipo] || new Set()).add(l.d.produto);
+    if (l.tipo !== 'sem') (vistoA[l.tipo + '|' + l.ativo] = vistoA[l.tipo + '|' + l.ativo] || new Set()).add(l.d.produto);
+  });
+  Object.keys(vistoT).forEach(k => nTipo[k] = vistoT[k].size);
+  Object.keys(vistoA).forEach(k => nAtivo[k] = vistoA[k].size);
+
+  const corpo = [], meta = [], info = [];
+  let tipoAtual = null, ativoAtual = null;
+  const pendentes = new Set();
+  const barra = (k, conteudo) => {
+    if (esp[k]){ corpo.push(atLinhaEspacador(6, esp[k])); meta.push({ t: 'esp', k }); }
+    corpo.push(conteudo); meta.push({ t: 'bar', k });
+  };
+  linhas.forEach(l => {
+    if (l.tipo !== tipoAtual){
+      tipoAtual = l.tipo; ativoAtual = null;
+      if (l.tipo === 'def') barra('t:def', atBarra(`DEFENSIVOS   (${atItens(nTipo.def)})`, 6, AT_VERDE_ESCURO, 255, 10));
+      else if (l.tipo === 'outros') barra('t:outros', atBarra(`OUTROS PRODUTOS   (${atItens(nTipo.outros)})`, 6, AT_VERDE_ESCURO, 255, 10));
+      else barra('t:sem', atBarra(`SEM CATEGORIA   (${atItens(nTipo.sem)})`, 6, AT_AMBAR, AT_AMBAR_TXT, 10));
+    }
+    if (l.tipo !== 'sem' && l.ativo !== ativoAtual){
+      ativoAtual = l.ativo;
+      const a = l.ativo === 'A DEFINIR';
+      barra('a:' + l.tipo + '|' + l.ativo, atBarra(`${l.ativo}   (${atItens(nAtivo[l.tipo + '|' + l.ativo])})`, 6, a ? AT_AMBAR : AT_VERDE_CLARO, a ? AT_AMBAR_TXT : AT_VERDE_ESCURO, 9.5));
+    }
+    if (l.tipo === 'sem' || l.ativo === 'A DEFINIR') pendentes.add(atBaseNome(l.d.produto));
+    const d = l.d;
+    let situacao;
+    if (d.diferenca === 0) situacao = 'OK';
+    else if (d.diferenca < 0) situacao = `FALTA ${formatarQtd(Math.abs(d.diferenca))}`;
+    else situacao = `SOBRA ${formatarQtd(d.diferenca)}`;
+    corpo.push([d.produto, d.unidade || '', d.quantidade_sistema, d.quantidade_contada, formatarValidadesExibicao(d), situacao]);
+    meta.push({ t: 'item', d });
+  });
+
+  doc.autoTable({
+    startY,
+    head: [['Produto', 'Un', 'Sistema', 'Contado', 'Validade', 'Situação']],
+    body: corpo,
+    styles: { fontSize: 8.5, cellPadding: 2.2 },
+    headStyles: { fillColor: AT_VERDE_ESCURO, textColor: 255 },
+    columnStyles: { 5: { fontStyle: 'bold' } },
+    didDrawCell: (data) => {
+      if (data.section !== 'body' || data.column.index !== 0) return;
+      info[data.row.index] = {
+        page: doc.internal.getCurrentPageInfo().pageNumber,
+        y: data.cell.y,
+        fundo: doc.internal.pageSize.getHeight() - data.settings.margin.bottom,
+      };
+    },
+    didParseCell: (data) => {
+      if (data.section !== 'body') return;
+      const m = meta[data.row.index];
+      if (!m || m.t !== 'item') return;
+      if (data.column.index === 4){
+        const c = atCategoriaLinha(m.d, hojeZerado);
+        if (c){ data.cell.styles.textColor = AT_COR_VALIDADE[c]; data.cell.styles.fontStyle = 'bold'; }
+      }
+      if (data.column.index === 5){
+        data.cell.styles.textColor = data.cell.raw === 'OK' ? [46, 125, 79] : [192, 57, 43];
+      }
+    }
+  });
+  atDesenharRodape(doc, [...pendentes].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    'Produtos sem princípio ativo identificado (cadastrar na tabela de ativos):');
+  return { info, meta };
+}
+
+// ---------- Validades de todas as filiais: tabela agrupada ----------
+// linhas: [{loja, empresa, produto, unidade, quantidade, validade, contadoEm, categoria, tipo, ativo}]
+function desenharValidadesAgrupadas(doc, linhas, startY, esp){
+  const nLoja = {}, nGrupo = {};
+  linhas.forEach(l => {
+    nLoja[l.loja] = (nLoja[l.loja] || 0) + 1;
+    const k = l.loja + '|' + (l.tipo === 'sem' ? 'sem' : l.tipo + '|' + l.ativo);
+    nGrupo[k] = (nGrupo[k] || 0) + 1;
+  });
+  const corpo = [], meta = [], info = [];
+  const pendentes = new Set();
+  let lojaAtual = null, grupoAtual = null;
+  const barra = (k, conteudo) => {
+    if (esp[k]){ corpo.push(atLinhaEspacador(5, esp[k])); meta.push({ t: 'esp', k }); }
+    corpo.push(conteudo); meta.push({ t: 'bar', k });
+  };
+  linhas.forEach(l => {
+    if (l.loja !== lojaAtual){
+      lojaAtual = l.loja; grupoAtual = null;
+      barra('l:' + l.loja, atBarra(`${l.empresa}   (${atItens(nLoja[l.loja])})`, 5, AT_VERDE_ESCURO, 255, 9.5));
+    }
+    const grupo = l.tipo === 'sem' ? 'sem' : l.tipo + '|' + l.ativo;
+    if (grupo !== grupoAtual){
+      grupoAtual = grupo;
+      const n = nGrupo[l.loja + '|' + grupo], k = 'g:' + l.loja + '|' + grupo;
+      if (l.tipo === 'def'){
+        const a = l.ativo === 'A DEFINIR';
+        barra(k, atBarra(`${l.ativo}   (${atItens(n)})`, 5, a ? AT_AMBAR : AT_VERDE_CLARO, a ? AT_AMBAR_TXT : AT_VERDE_ESCURO, 9));
+      } else if (l.tipo === 'outros'){
+        barra(k, atBarra(`${l.ativo}   (${atItens(n)})`, 5, AT_VERDE_CLARO, AT_VERDE_ESCURO, 9));
+      } else {
+        barra(k, atBarra(`SEM CATEGORIA   (${atItens(n)})`, 5, AT_AMBAR, AT_AMBAR_TXT, 9));
+      }
+    }
+    if (l.tipo === 'sem' || l.ativo === 'A DEFINIR') pendentes.add(`${atBaseNome(l.produto)} (${l.empresa})`);
+    corpo.push([
+      l.produto, l.unidade, formatarQtd(l.quantidade),
+      new Date(l.validade + 'T00:00:00').toLocaleDateString('pt-BR'),
+      new Date(l.contadoEm).toLocaleDateString('pt-BR'),
+    ]);
+    meta.push({ t: 'item', categoria: l.categoria });
+  });
+
+  doc.autoTable({
+    startY,
+    head: [['Produto', 'Un', 'Qtd', 'Validade', 'Contado em']],
+    body: corpo,
+    styles: { fontSize: 8.5, cellPadding: { top: 2.2, bottom: 2.2, left: 1.5, right: 1.5 } },
+    headStyles: { fillColor: [29, 78, 137], textColor: 255 },
+    columnStyles: { 0: { cellWidth: 86 }, 1: { cellWidth: 16 }, 2: { cellWidth: 20 }, 3: { cellWidth: 30 }, 4: { cellWidth: 30 } },
+    didDrawCell: (data) => {
+      if (data.section !== 'body' || data.column.index !== 0) return;
+      info[data.row.index] = {
+        page: doc.internal.getCurrentPageInfo().pageNumber,
+        y: data.cell.y,
+        fundo: doc.internal.pageSize.getHeight() - data.settings.margin.bottom,
+      };
+    },
+    didParseCell: (data) => {
+      if (data.section !== 'body' || data.column.index !== 3) return;
+      const m = meta[data.row.index];
+      if (m && m.t === 'item'){ data.cell.styles.textColor = AT_COR_VALIDADE[m.categoria]; data.cell.styles.fontStyle = 'bold'; }
+    }
+  });
+  atDesenharRodape(doc, [...pendentes].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    'Produtos sem princípio ativo/categoria identificados (cadastrar na tabela):');
+  return { info, meta };
+}
+
+
 // --- relatório de produtos vencidos (só HOJE, respeitando o filtro de loja atual) ---
 document.getElementById('btn-relatorio-vencidos').addEventListener('click', async () => {
   const loja = document.getElementById('filtro-loja').value;
@@ -1257,6 +1729,8 @@ document.getElementById('btn-relatorio-vencidos').addEventListener('click', asyn
     const url = `${SUPABASE_URL}/rest/v1/conferencias?select=*&loja=eq.${loja}&criado_em=gte.${inicioDia}&order=produto.asc`;
     const resp = await fetch(url, { headers: headers() });
     const dadosTodos = await resp.json();
+    // sub-grupo + tabela de ativos (agrupamento do PDF)
+    const prep = await atPrepararDados(loja);
 
     const hojeZerado = new Date();
     hojeZerado.setHours(0, 0, 0, 0);
@@ -1274,7 +1748,8 @@ document.getElementById('btn-relatorio-vencidos').addEventListener('click', asyn
         ? d.lotes
         : [{ quantidade: d.quantidade_contada, validade: d.validade }];
       lotesEfetivos.forEach(l => {
-        if (l.validade && new Date(l.validade + 'T00:00:00') < hojeZerado){
+        if (l.validade && new Date(l.validade + 'T00:00:00') < hojeZerado &&
+            !(Number(d.quantidade_sistema) === 0 && Number(l.quantidade) === 0)){
           linhasVencidas.push({
             produto: d.produto,
             unidade: d.unidade,
@@ -1297,24 +1772,38 @@ document.getElementById('btn-relatorio-vencidos').addEventListener('click', asyn
     const empresa = dadosTodos[0].empresa;
 
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
+    const novoDocComCabecalho = () => {
+      const d0 = new jsPDF();
+      d0.setFillColor(192, 57, 43);
+      d0.rect(0, 0, 210, 28, 'F');
+      d0.setTextColor(255, 255, 255);
+      d0.setFontSize(16);
+      d0.setFont(undefined, 'bold');
+      d0.text('Relatório de Vencidos', 14, 12);
+      d0.setFontSize(10);
+      d0.setFont(undefined, 'normal');
+      d0.text(`Loja: ${empresa}`, 14, 19);
+      d0.text(`Data: ${dataFormatada}`, 14, 25);
+      d0.setTextColor(0, 0, 0);
+      d0.setFontSize(10);
+      d0.text(`Total de itens vencidos: ${linhasVencidas.length}`, 14, 36);
+      return d0;
+    };
 
-    doc.setFillColor(192, 57, 43);
-    doc.rect(0, 0, 210, 28, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(16);
-    doc.setFont(undefined, 'bold');
-    doc.text('Relatório de Vencidos', 14, 12);
-    doc.setFontSize(10);
-    doc.setFont(undefined, 'normal');
-    doc.text(`Loja: ${empresa}`, 14, 19);
-    doc.text(`Data: ${dataFormatada}`, 14, 25);
-
-    doc.setTextColor(0, 0, 0);
-    doc.setFontSize(10);
-    doc.text(`Total de itens vencidos: ${linhasVencidas.length}`, 14, 36);
-
-    desenharTabelaSituacao(doc, linhasVencidas, 41);
+    // agrupado por princípio ativo (mesmo padrão da conferência); se algo
+    // der errado no agrupamento, cai na tabela simples de sempre
+    let doc;
+    try {
+      doc = atMontarSemTituloOrfao((esp) => {
+        const d0 = novoDocComCabecalho();
+        const r = desenharTabelaAgrupada(d0, linhasVencidas, 41, { loja, indice: prep.indice }, esp);
+        return { doc: d0, info: r.info, meta: r.meta };
+      }).doc;
+    } catch(errAgrupar){
+      console.error('agrupamento falhou, usando tabela simples', errAgrupar);
+      doc = novoDocComCabecalho();
+      desenharTabelaSituacao(doc, linhasVencidas, 41);
+    }
 
     const nomeArquivo = `vencidos_${empresa.replace(/\s+/g,'_')}_${dataFormatada.replace(/\//g,'-')}.pdf`;
     await gerarPdfECompartilhar(doc, nomeArquivo, `Vencidos - ${empresa} - ${dataFormatada}`);
@@ -1388,25 +1877,22 @@ document.getElementById('btn-relatorio-validades').addEventListener('click', asy
   btn.textContent = 'Gerando PDF...';
 
   try {
-    const [todas, estoqueAtual] = await Promise.all([
+    const [todas, prep] = await Promise.all([
       buscarTodasConferencias(n => { btn.textContent = `Buscando contagens... (${n})`; }),
-      buscarEstoqueAtualTodasLojas(),
+      atPrepararDados(''),
     ]);
+    if (prep.aviso) alert(prep.aviso);
     btn.textContent = 'Montando PDF...';
 
     // fica só com a contagem MAIS RECENTE de cada produto em cada loja
-    // (a lista já vem da mais nova pra mais antiga).
-    // a chave ignora traço, parênteses, espaços duplos e maiúsculas/minúsculas,
-    // pra o mesmo produto escrito de formas levemente diferentes (ex.: "...(2X100DS) ULTRA"
-    // e "...(2X100DS) - ULTRA") contar como um só — vale a contagem mais recente
-    const chaveProduto = (nome) => String(nome || '')
-      .toUpperCase()
-      .replace(/[^0-9A-ZÀ-Ü]+/g, ' ')
-      .trim();
+    // (a lista já vem da mais nova pra mais antiga). O produto é identificado
+    // pelo cadastro do estoque da loja — assim "CLICK (4X5L)" e
+    // "TERBUTILAZINA CLICK (4X5L)" contam como um só.
     const ultimas = new Map();
     todas.forEach(d => {
-      const chave = `${d.loja}||${chaveProduto(d.produto)}`;
-      if (!ultimas.has(chave)) ultimas.set(chave, d);
+      const e = atAcharEstoque(prep.indice, d.loja, d.produto);
+      const chave = `${d.loja}||${atChave(e ? e.nome : d.produto)}`;
+      if (!ultimas.has(chave)) ultimas.set(chave, { d, e });
     });
 
     const hojeZerado = new Date();
@@ -1417,29 +1903,17 @@ document.getElementById('btn-relatorio-validades').addEventListener('click', asy
     // contados como "fora do sistema" (sistema = 0, mas existe fisicamente).
     // Produto que tinha saldo na contagem e depois zerou no sistema (vendido
     // ou baixado) não aparece mais.
-    const chaveEstoque = (nome) => chaveProduto(nomeBaseProduto(nome));
-    const comSaldo = new Set();
-    estoqueAtual.forEach(e => {
-      if (Number(e.quantidade) > 0) comSaldo.add(`${e.loja}||${chaveEstoque(e.produto)}`);
-    });
-    const aindaExiste = (d) =>
-      Number(d.quantidade_sistema) === 0 ||
-      comSaldo.has(`${d.loja}||${chaveEstoque(d.produto)}`);
-
-    // explode em lotes e fica só com: vencidos, vencem este ano ou no ano seguinte
     const linhas = [];
-    ultimas.forEach(d => {
-      if (!aindaExiste(d)) return;
+    ultimas.forEach(({ d, e }) => {
+      if (!(Number(d.quantidade_sistema) === 0 || (e && e.pos))) return;
+      const cls = atClassificar(d.produto, e && e.sub, e && e.nome);
       const lotesEfetivos = (Array.isArray(d.lotes) && d.lotes.length)
         ? d.lotes
         : [{ quantidade: d.quantidade_contada, validade: d.validade }];
       lotesEfetivos.forEach(l => {
         if (!l.validade) return;
-        const dt = new Date(l.validade + 'T00:00:00');
-        let categoria = null;
-        if (dt < hojeZerado) categoria = 'vencido';
-        else if (dt.getFullYear() === anoAtual) categoria = 'esteAno';
-        else if (dt.getFullYear() === anoAtual + 1) categoria = 'proximoAno';
+        if (Number(d.quantidade_sistema) === 0 && Number(l.quantidade) === 0) return;   // nada a conferir
+        const categoria = atCategoriaData(l.validade, hojeZerado);
         if (!categoria) return;
         linhas.push({
           loja: d.loja,
@@ -1450,6 +1924,8 @@ document.getElementById('btn-relatorio-validades').addEventListener('click', asy
           validade: l.validade,
           contadoEm: d.criado_em,
           categoria,
+          tipo: cls.tipo,
+          ativo: cls.ativo,
         });
       });
     });
@@ -1459,84 +1935,46 @@ document.getElementById('btn-relatorio-validades').addEventListener('click', asy
       return;
     }
 
-    // agrupa por loja (ordem do código da loja) e, dentro da loja, validade mais urgente primeiro
+    // por loja; dentro da loja: defensivos por princípio ativo (A DEFINIR por
+    // último), depois os outros produtos, depois os sem categoria; em cada
+    // grupo a validade mais urgente primeiro
     linhas.sort((a, b) =>
       a.loja.localeCompare(b.loja) ||
+      atCompararGrupo(a, b) ||
       a.validade.localeCompare(b.validade) ||
       a.produto.localeCompare(b.produto, 'pt-BR'));
 
     const contagem = { vencido: 0, esteAno: 0, proximoAno: 0 };
     linhas.forEach(l => contagem[l.categoria]++);
 
-    const CORES_VALIDADE = {
-      vencido: [192, 57, 43],
-      esteAno: [138, 109, 0],
-      proximoAno: [29, 78, 137],
-    };
-
     const dataFormatada = new Date().toLocaleDateString('pt-BR');
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
+    const novoDocComCabecalho = () => {
+      const d0 = new jsPDF();
+      d0.setFillColor(29, 78, 137);
+      d0.rect(0, 0, 210, 28, 'F');
+      d0.setTextColor(255, 255, 255);
+      d0.setFontSize(16);
+      d0.setFont(undefined, 'bold');
+      d0.text('Relatório de Validades - Todas as Filiais', 14, 12);
+      d0.setFontSize(10);
+      d0.setFont(undefined, 'normal');
+      d0.text(`Data: ${dataFormatada}`, 14, 19);
+      d0.text('Contagem mais recente de cada produto (sem os que já zeraram no sistema)', 14, 25);
+      d0.setTextColor(0, 0, 0);
+      d0.setFontSize(10);
+      d0.text(
+        `Vencidos: ${contagem.vencido}   |   Vencem em ${anoAtual}: ${contagem.esteAno}   |   Vencem em ${anoAtual + 1}: ${contagem.proximoAno}`,
+        14, 36);
+      desenharLegendaCores(d0, 40);
+      return d0;
+    };
 
-    doc.setFillColor(29, 78, 137);
-    doc.rect(0, 0, 210, 28, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(16);
-    doc.setFont(undefined, 'bold');
-    doc.text('Relatório de Validades - Todas as Filiais', 14, 12);
-    doc.setFontSize(10);
-    doc.setFont(undefined, 'normal');
-    doc.text(`Data: ${dataFormatada}`, 14, 19);
-    doc.text('Contagem mais recente de cada produto (sem os que já zeraram no sistema)', 14, 25);
-
-    doc.setTextColor(0, 0, 0);
-    doc.setFontSize(10);
-    doc.text(
-      `Vencidos: ${contagem.vencido}   |   Vencem em ${anoAtual}: ${contagem.esteAno}   |   Vencem em ${anoAtual + 1}: ${contagem.proximoAno}`,
-      14, 36);
-    desenharLegendaCores(doc, 40);
-
-    // monta o corpo: uma linha de título por loja + as linhas dos lotes
-    const corpo = [];
-    const meta = []; // acompanha cada linha do corpo: {tipo:'loja'} ou {tipo:'item', categoria}
-    let lojaAtual = null;
-    linhas.forEach(l => {
-      if (l.loja !== lojaAtual){
-        lojaAtual = l.loja;
-        const qtdLoja = linhas.filter(x => x.loja === l.loja).length;
-        corpo.push([{
-          content: `${l.empresa}  (${qtdLoja} ${qtdLoja === 1 ? 'item' : 'itens'})`,
-          colSpan: 5,
-          styles: { fillColor: [15, 61, 46], textColor: 255, fontStyle: 'bold', fontSize: 9.5 },
-        }]);
-        meta.push({ tipo: 'loja' });
-      }
-      corpo.push([
-        l.produto,
-        l.unidade,
-        formatarQtd(l.quantidade),
-        new Date(l.validade + 'T00:00:00').toLocaleDateString('pt-BR'),
-        new Date(l.contadoEm).toLocaleDateString('pt-BR'),
-      ]);
-      meta.push({ tipo: 'item', categoria: l.categoria });
-    });
-
-    doc.autoTable({
-      startY: 47,
-      head: [['Produto', 'Un', 'Qtd', 'Validade', 'Contado em']],
-      body: corpo,
-      styles: { fontSize: 8.5, cellPadding: 2.2 },
-      headStyles: { fillColor: [29, 78, 137], textColor: 255 },
-      didParseCell: (data) => {
-        if (data.section !== 'body') return;
-        const m = meta[data.row.index];
-        if (!m || m.tipo !== 'item') return;
-        if (data.column.index === 3){
-          data.cell.styles.textColor = CORES_VALIDADE[m.categoria];
-          data.cell.styles.fontStyle = 'bold';
-        }
-      }
-    });
+    const doc = atMontarSemTituloOrfao((esp) => {
+      const d0 = novoDocComCabecalho();
+      const r = desenharValidadesAgrupadas(d0, linhas, 47, esp);
+      return { doc: d0, info: r.info, meta: r.meta };
+    }).doc;
 
     const nomeArquivo = `validades_todas_filiais_${dataFormatada.replace(/\//g,'-')}.pdf`;
     await gerarPdfECompartilhar(doc, nomeArquivo, `Validades - Todas as filiais - ${dataFormatada}`);
@@ -1548,7 +1986,6 @@ document.getElementById('btn-relatorio-validades').addEventListener('click', asy
     btn.textContent = textoOriginal;
   }
 });
-
 
 // --- modal de aviso de produtos ainda não contados ---
 function mostrarModalFaltantes(faltantes){
@@ -1600,9 +2037,9 @@ document.getElementById('btn-pdf').addEventListener('click', async () => {
     }
 
     // checa se falta contar algum produto que existe no sistema pra essa loja
-    const urlTodos = `${SUPABASE_URL}/rest/v1/estoque_fisico?loja=eq.${loja}&select=produto,unidade&order=produto`;
-    const respTodos = await fetch(urlTodos, { headers: headers() });
-    const todosProdutos = await respTodos.json();
+    // (traz junto o sub-grupo e a tabela de princípios ativos, usados no agrupamento do PDF)
+    const prep = await atPrepararDados(loja);
+    const todosProdutos = prep.estoque;
     const contadosHoje = new Set(dados.map(d => d.produto));
     const faltantes = todosProdutos.filter(p => !contadosHoje.has(p.produto));
 
@@ -1620,38 +2057,50 @@ document.getElementById('btn-pdf').addEventListener('click', async () => {
     const empresa = dados[0].empresa;
 
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-
-    // --- cabeçalho ---
-    doc.setFillColor(15, 61, 46);
-    doc.rect(0, 0, 210, 28, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(16);
-    doc.setFont(undefined, 'bold');
-    doc.text('Conferência de Estoque', 14, 12);
-    doc.setFontSize(10);
-    doc.setFont(undefined, 'normal');
-    doc.text(`Loja: ${empresa}`, 14, 19);
-    doc.text(`Conferente: ${conferente}   |   Data: ${dataFormatada}`, 14, 25);
-
-    // --- resumo ---
     const hojeZerado = new Date();
     hojeZerado.setHours(0, 0, 0, 0);
     const vencidosCount = dados.filter(d => {
       const dataValidade = d.validade ? new Date(d.validade + 'T00:00:00') : null;
       return !!(dataValidade && dataValidade < hojeZerado);
     }).length;
-
     const total = dados.length;
     const divergentes = dados.filter(d => d.diferenca !== 0).length;
-    doc.setTextColor(0, 0, 0);
-    doc.setFontSize(10);
-    doc.text(`Total de itens conferidos: ${total}   |   Divergências: ${divergentes}   |   Vencidos: ${vencidosCount}`, 14, 36);
 
-    // --- tabela --- (produtos com mais de um lote aparecem em linhas
-    // separadas, uma por validade, sem afetar os totais do resumo acima)
-    desenharLegendaCores(doc, 40);
-    desenharTabelaSituacao(doc, explodirPorLote(dados), 47);
+    // cabeçalho + resumo + legenda (repetido a cada montagem do PDF)
+    const novoDocComCabecalho = () => {
+      const d0 = new jsPDF();
+      d0.setFillColor(15, 61, 46);
+      d0.rect(0, 0, 210, 28, 'F');
+      d0.setTextColor(255, 255, 255);
+      d0.setFontSize(16);
+      d0.setFont(undefined, 'bold');
+      d0.text('Conferência de Estoque', 14, 12);
+      d0.setFontSize(10);
+      d0.setFont(undefined, 'normal');
+      d0.text(`Loja: ${empresa}`, 14, 19);
+      d0.text(`Conferente: ${conferente}   |   Data: ${dataFormatada}`, 14, 25);
+      d0.setTextColor(0, 0, 0);
+      d0.setFontSize(10);
+      d0.text(`Total de itens conferidos: ${total}   |   Divergências: ${divergentes}   |   Vencidos: ${vencidosCount}`, 14, 36);
+      desenharLegendaCores(d0, 40);
+      return d0;
+    };
+
+    // tabela agrupada por princípio ativo (produtos com mais de um lote
+    // aparecem em linhas separadas, sem afetar os totais do resumo acima).
+    // Se algo der errado no agrupamento, cai na tabela simples de sempre.
+    let doc;
+    try {
+      doc = atMontarSemTituloOrfao((esp) => {
+        const d0 = novoDocComCabecalho();
+        const r = desenharTabelaAgrupada(d0, explodirPorLote(dados), 47, { loja, indice: prep.indice }, esp);
+        return { doc: d0, info: r.info, meta: r.meta };
+      }).doc;
+    } catch(errAgrupar){
+      console.error('agrupamento falhou, usando tabela simples', errAgrupar);
+      doc = novoDocComCabecalho();
+      desenharTabelaSituacao(doc, explodirPorLote(dados), 47);
+    }
 
     const nomeArquivo = `conferencia_${empresa.replace(/\s+/g,'_')}_${dataFormatada.replace(/\//g,'-')}.pdf`;
 
@@ -1695,6 +2144,31 @@ async function mostrarUltimaAtualizacao(loja){
   } catch(e){ /* silencioso, não é crítico */ }
 }
 mostrarUltimaAtualizacao(selectLoja.value);
+
+// --- aviso discreto: produtos defensivos sem princípio ativo na tabela ---
+// (só aparece quando existe pendência; leva à tela de cadastro)
+document.getElementById('btn-ativos-pendentes').addEventListener('click', () => {
+  window.location.href = 'cadastrar-ativos.html';
+});
+async function atualizarPendentesAtivos(){
+  try {
+    const prep = await atPrepararDados('');
+    const pendentes = new Set();
+    prep.estoque.forEach(e => {
+      if (!e.subgrupo || !(Number(e.quantidade) > 0)) return;
+      const c = atClassificar(e.produto, e.subgrupo);
+      if (c.tipo === 'def' && c.ativo === 'A DEFINIR') pendentes.add(atBaseNome(e.produto));
+    });
+    const btn = document.getElementById('btn-ativos-pendentes');
+    if (pendentes.size){
+      btn.textContent = `🧪 Ativos sem cadastro (${pendentes.size}) — cadastrar`;
+      btn.style.display = 'block';
+    } else {
+      btn.style.display = 'none';
+    }
+  } catch(e){ /* silencioso, não é crítico */ }
+}
+setTimeout(atualizarPendentesAtivos, 2500);
 
 // inicializa
 if (selectLoja.value){
