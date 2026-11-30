@@ -51,7 +51,7 @@
 <body>
 <div class="topo"><div class="topo-in">
   <div><h1>Cadastrar princípio ativo</h1><div class="sub">O cadastro vale para todas as filiais</div></div>
-  <a href="conferencia_ativos.html">← Conferência de Estoque</a>
+  <a href="conferencia.html">← Conferência de Estoque</a>
 </div></div>
 
 <div class="wrap">
@@ -207,9 +207,13 @@ function atClassificar(nome, sub, nomeAlt){
   const ativo = r ? atTextoAtivos(r.ativos) : null;
   if (s){
     if (AT_DEFENSIVOS.includes(s)) return { tipo: 'def', ativo: ativo || 'A DEFINIR' };
-    return { tipo: 'outros', ativo: null };
+    // demais produtos: ficam agrupados pelo próprio sub-grupo do Siagri
+    return { tipo: 'outros', ativo: String(sub).trim().toUpperCase() };
   }
   if (ativo) return { tipo: 'def', ativo };
+  // sem sub-grupo (ex.: produto contado que já saiu do estoque): fertilizante,
+  // biológico, inoculante e adjuvante são reconhecidos pelo nome
+  if (AT_OUTROS.test(atSemAcento(nome)) || (nomeAlt && AT_OUTROS.test(atSemAcento(nomeAlt)))) return { tipo: 'outros', ativo: 'SEM SUB-GRUPO' };
   return { tipo: 'sem', ativo: null };
 }
 
