@@ -541,13 +541,14 @@ function montarEstoqueSistema(produtos, lojaSelecionada){
         agrupado.set(chave, {
           tipo: usaCodorig ? "CODORIG" : "NOME",
           quantidade: 0, codigos: [], nomesBase: new Set(), melhorNome: "",
-          lojaNum, unidade: produto.unidade,
+          lojaNum, unidade: produto.unidade, subs: {},
         });
       }
       const entrada = agrupado.get(chave);
       entrada.quantidade += qtd;
       entrada.codigos.push(produto.codigo);
       entrada.nomesBase.add(nomeBase);
+      if (produto.subgrupo) entrada.subs[produto.subgrupo] = (entrada.subs[produto.subgrupo] || 0) + 1;
       if (nomeBase.length > entrada.melhorNome.length) entrada.melhorNome = nomeBase;
     }
   }
@@ -567,15 +568,19 @@ function montarEstoqueSistema(produtos, lojaSelecionada){
 
     const chaveFinal = `${lojaNum}|${nomeFinal}|${entrada.unidade}`;
     const qtdArred = Math.round(entrada.quantidade * 10000) / 10000;
+    // sub-grupo do Siagri (HERBICIDAS, FOLIARES...): o mais frequente entre os códigos unidos
+    const subMaisComum = Object.entries(entrada.subs).sort((a, b) => b[1] - a[1])[0];
+    const subgrupo = subMaisComum ? subMaisComum[0] : null;
     if (linhasPorChaveFinal.has(chaveFinal)){
       const existente = linhasPorChaveFinal.get(chaveFinal);
       existente.quantidade = Math.round((existente.quantidade + qtdArred) * 10000) / 10000;
       existente.codigos_mesclados.push(...entrada.codigos);
+      if (!existente.subgrupo && subgrupo) existente.subgrupo = subgrupo;
       avisos.push(`Unificado (loja ${lojaNum}), nomes finais coincidiram: "${nomeFinal}" teve linhas de origens diferentes somadas (total agora: ${existente.quantidade})`);
     } else {
       linhasPorChaveFinal.set(chaveFinal, {
         loja: lojaNum, grupo, empresa, produto: nomeFinal,
-        unidade: entrada.unidade, quantidade: qtdArred,
+        unidade: entrada.unidade, quantidade: qtdArred, subgrupo,
         codigos_mesclados: [...entrada.codigos],
       });
     }
@@ -701,6 +706,12 @@ btnProcessar.addEventListener("click", async () => {
       .map(l => `<tr><td>${l.produto}</td><td>${l.unidade || ""}</td><td class="qtd">${l.quantidade.toLocaleString("pt-BR")}</td></tr>`)
       .join("");
 
+    const comSub = linhasParaEnviar.filter(l => l.subgrupo).length;
+    if (comSub === 0){
+      alertaLoja.innerHTML += '<div class="alerta alerta-aviso">Este PDF <b>não trouxe os Sub-Grupos</b> (HERBICIDAS, FOLIARES...). O estoque será atualizado normalmente, mas os relatórios dessa loja ficarão sem categoria. Se puder, exporte o Fatu401 com os Sub-Grupos.</div>';
+    } else if (comSub < linhasParaEnviar.length){
+      alertaLoja.innerHTML += `<div class="alerta alerta-aviso">${linhasParaEnviar.length - comSub} produto(s) ficaram sem Sub-Grupo neste PDF.</div>`;
+    }
     document.getElementById("area-erro-envio").innerHTML = "";
     mostrarEtapa("preview");
   } catch (e){
@@ -737,20 +748,40 @@ document.getElementById("btn-confirmar").addEventListener("click", async () => {
     if (!respDelete.ok) throw new Error(await respDelete.text());
 
     const agora = new Date().toISOString();
-    const linhasComData = linhasParaEnviar.map(l => ({
-      loja: l.loja, grupo: l.grupo, empresa: l.empresa, produto: l.produto,
-      unidade: l.unidade, quantidade: l.quantidade, atualizado_em: agora,
-    }));
+    const montarLinhas = (comSubgrupo) => linhasParaEnviar.map(l => {
+      const o = {
+        loja: l.loja, grupo: l.grupo, empresa: l.empresa, produto: l.produto,
+        unidade: l.unidade, quantidade: l.quantidade, atualizado_em: agora,
+      };
+      if (comSubgrupo) o.subgrupo = l.subgrupo || null;
+      return o;
+    });
+    let linhasComData = montarLinhas(true);
 
     const tamanhoBloco = 200;
     for (let i = 0; i < linhasComData.length; i += tamanhoBloco){
-      const bloco = linhasComData.slice(i, i + tamanhoBloco);
-      const respInsert = await fetch(`${SUPABASE_URL}/rest/v1/estoque_fisico`, {
+      let bloco = linhasComData.slice(i, i + tamanhoBloco);
+      let respInsert = await fetch(`${SUPABASE_URL}/rest/v1/estoque_fisico`, {
         method: "POST",
         headers: { ...headers(), Prefer: "return=minimal" },
         body: JSON.stringify(bloco),
       });
-      if (!respInsert.ok) throw new Error(await respInsert.text());
+      if (!respInsert.ok){
+        const txt = await respInsert.text();
+        // banco sem a coluna subgrupo: grava sem ela, pra nunca deixar a loja vazia
+        if (/subgrupo/i.test(txt) && linhasComData[0] && "subgrupo" in linhasComData[0]){
+          linhasComData = montarLinhas(false);
+          bloco = linhasComData.slice(i, i + tamanhoBloco);
+          respInsert = await fetch(`${SUPABASE_URL}/rest/v1/estoque_fisico`, {
+            method: "POST",
+            headers: { ...headers(), Prefer: "return=minimal" },
+            body: JSON.stringify(bloco),
+          });
+          if (!respInsert.ok) throw new Error(await respInsert.text());
+        } else {
+          throw new Error(txt);
+        }
+      }
     }
 
     document.getElementById("mensagem-sucesso").innerHTML =
