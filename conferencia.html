@@ -57,6 +57,13 @@
     box-shadow:0 6px 16px rgba(15,61,46,.2);
   }
   .resumo-dia b{color:var(--dourado-claro); font-size:15px;}
+  .resumo-dia .barra-prog{margin-top:10px; background:rgba(255,255,255,.18); border-radius:6px; height:8px; overflow:hidden;}
+  .resumo-dia .barra-prog div{height:8px; background:var(--dourado-claro); border-radius:6px;}
+  .resumo-dia .txt-prog{margin-top:6px; font-size:12px; color:var(--dourado-claro);}
+  .atualizado.velho{color:var(--vermelho); font-weight:700;}
+  .modal-barra-t{background:#0f3d2e; color:#fff !important; font-size:11.5px; font-weight:700; padding:5px 8px; margin-top:8px;}
+  .modal-barra-a{background:#d9e8e1; color:#0f3d2e !important; font-size:11.5px; font-weight:700; padding:4px 8px;}
+  .modal-barra-s{background:#faeecd; color:#6e5500 !important; font-size:11.5px; font-weight:700; padding:5px 8px; margin-top:8px;}
   mark{background:var(--dourado-claro); color:var(--verde-escuro); border-radius:3px; padding:0 1px;}
 
   .container{max-width:640px; margin:-14px auto 0; padding:0 14px;}
@@ -933,7 +940,7 @@ async function atualizarResumoDia(){
   try {
     const hoje = new Date();
     const inicioDia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).toISOString();
-    const url = `${SUPABASE_URL}/rest/v1/conferencias?select=diferenca,validade&loja=eq.${loja}&criado_em=gte.${inicioDia}`;
+    const url = `${SUPABASE_URL}/rest/v1/conferencias?select=diferenca,validade,produto&loja=eq.${loja}&criado_em=gte.${inicioDia}`;
     const resp = await fetch(url, { headers: headers() });
     const dados = await resp.json();
 
@@ -948,8 +955,21 @@ async function atualizarResumoDia(){
       return new Date(d.validade + 'T00:00:00') < hojeZerado;
     }).length;
 
+    // progresso: quantos produtos do estoque da loja já foram contados hoje
+    // (mesma conta do aviso de "não contados" ao finalizar)
+    let progresso = '';
+    try {
+      const est = await estoqueDaLojaCache(loja);
+      if (est.length){
+        const contadosSet = new Set(dados.map(d => d.produto));
+        const feitos = est.filter(p => contadosSet.has(p.produto)).length;
+        const pct = Math.round(feitos * 100 / est.length);
+        progresso = `<div class="barra-prog"><div style="width:${pct}%"></div></div><div class="txt-prog">${feitos} de ${est.length} produtos contados</div>`;
+      }
+    } catch(e){ /* sem estoque: mostra só o resumo de sempre */ }
+
     box.style.display = 'block';
-    box.innerHTML = `Hoje nessa loja: <b>${dados.length}</b> itens contados &nbsp;·&nbsp; <b>${divergentes}</b> divergência${divergentes === 1 ? '' : 's'} &nbsp;·&nbsp; <b>${vencidos}</b> vencido${vencidos === 1 ? '' : 's'}`;
+    box.innerHTML = `Hoje nessa loja: <b>${dados.length}</b> itens contados &nbsp;·&nbsp; <b>${divergentes}</b> divergência${divergentes === 1 ? '' : 's'} &nbsp;·&nbsp; <b>${vencidos}</b> vencido${vencidos === 1 ? '' : 's'}${progresso}`;
   } catch(e){
     box.style.display = 'none';
   }
@@ -1425,6 +1445,16 @@ function atAcharEstoque(indice, loja, produto){
   for (const v of vs){ const x = indice.exato.get(`${loja}||${v}`); if (x) return x; }
   for (const v of vs){ const x = indice.variante.get(`${loja}||${v}`); if (x) return x; }
   return null;
+}
+
+// estoque da loja guardado por 5 minutos (usado no progresso da contagem)
+const _estoqueLojaCache = {};
+function estoqueDaLojaCache(loja){
+  const c = _estoqueLojaCache[loja];
+  if (c && Date.now() - c.quando < 5 * 60 * 1000) return c.promessa;
+  const promessa = atBuscarEstoque(loja).catch(e => { delete _estoqueLojaCache[loja]; throw e; });
+  _estoqueLojaCache[loja] = { quando: Date.now(), promessa };
+  return promessa;
 }
 
 // busca páginas de 1000 (4 ao mesmo tempo). Se a coluna subgrupo ainda não
@@ -1987,6 +2017,41 @@ document.getElementById('btn-relatorio-validades').addEventListener('click', asy
   }
 });
 
+// lista de faltantes agrupada como no PDF (defensivos por ativo, outros por sub-grupo)
+function htmlFaltantesAgrupados(faltantes){
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let linhas;
+  try {
+    linhas = faltantes.map(f => {
+      const c = atClassificar(f.produto, f.subgrupo, f.produto);
+      return { f, tipo: c.tipo, ativo: c.ativo };
+    });
+    linhas.sort((a, b) => atCompararGrupo(a, b) || a.f.produto.localeCompare(b.f.produto, 'pt-BR'));
+  } catch(e){
+    return faltantes.map(f => `<div class="modal-item"><span>${esc(f.produto)}</span><span>${esc(f.unidade)}</span></div>`).join('');
+  }
+  const nT = {}, nA = {};
+  linhas.forEach(l => {
+    nT[l.tipo] = (nT[l.tipo] || 0) + 1;
+    if (l.tipo !== 'sem') nA[l.tipo + '|' + l.ativo] = (nA[l.tipo + '|' + l.ativo] || 0) + 1;
+  });
+  const n = x => `${x} ${x === 1 ? 'item' : 'itens'}`;
+  let html = '', tipoAtual = null, ativoAtual = null;
+  linhas.forEach(l => {
+    if (l.tipo !== tipoAtual){
+      tipoAtual = l.tipo; ativoAtual = null;
+      const nome = l.tipo === 'def' ? 'DEFENSIVOS' : l.tipo === 'outros' ? 'OUTROS PRODUTOS' : 'SEM CATEGORIA';
+      html += `<div class="${l.tipo === 'sem' ? 'modal-barra-s' : 'modal-barra-t'}">${nome} (${n(nT[l.tipo])})</div>`;
+    }
+    if (l.tipo !== 'sem' && l.ativo !== ativoAtual){
+      ativoAtual = l.ativo;
+      html += `<div class="modal-barra-a">${esc(l.ativo)} (${n(nA[l.tipo + '|' + l.ativo])})</div>`;
+    }
+    html += `<div class="modal-item"><span>${esc(l.f.produto)}</span><span>${esc(l.f.unidade)}</span></div>`;
+  });
+  return html;
+}
+
 // --- modal de aviso de produtos ainda não contados ---
 function mostrarModalFaltantes(faltantes){
   return new Promise((resolve) => {
@@ -1997,7 +2062,7 @@ function mostrarModalFaltantes(faltantes){
         <h3>⚠️ ${faltantes.length} produto${faltantes.length === 1 ? '' : 's'} ainda não contado${faltantes.length === 1 ? '' : 's'}</h3>
         <p class="modal-sub">Esses produtos existem no sistema pra essa loja mas ainda não foram contados hoje:</p>
         <div class="modal-lista">
-          ${faltantes.map(f => `<div class="modal-item"><span>${f.produto}</span><span>${f.unidade || ''}</span></div>`).join('')}
+          ${htmlFaltantesAgrupados(faltantes)}
         </div>
         <div class="modal-botoes">
           <button class="modal-btn-voltar">Voltar e contar</button>
@@ -2137,7 +2202,16 @@ async function mostrarUltimaAtualizacao(loja){
       const dataObj = new Date(dados[0].atualizado_em);
       const data = dataObj.toLocaleDateString('pt-BR');
       const hora = dataObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const dias = Math.floor((Date.now() - dataObj.getTime()) / 86400000);
       el.textContent = `Estoque dessa loja atualizado em ${data} às ${hora}`;
+      el.classList.remove('velho');
+      if (dias >= 1){
+        el.classList.add('velho');
+        el.innerHTML = '';
+        el.appendChild(document.createTextNode(`Estoque dessa loja atualizado em ${data} às ${hora}`));
+        el.appendChild(document.createElement('br'));
+        el.appendChild(document.createTextNode(`desatualizado há ${dias} dia${dias === 1 ? '' : 's'}`));
+      }
     } else {
       el.textContent = 'Estoque dessa loja ainda não foi atualizado';
     }
