@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estoque Mobile — Setec / JSM</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0f3d2e">
+<link rel="apple-touch-icon" href="saldo-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estoque Mobile">
+<link rel="manifest" href="manifest-saldo.json">
+<style>
+:root{
+  --ink:#1c2b24; --paper:#f4f6f5; --card:#ffffff;
+  --leaf:#1b5e42; --leaf-dark:#0f3d2e; --leaf-soft:#e6f4ea;
+  --gold:#c9a227; --gold-light:#e6c862; --gold-soft:#f6ecd4;
+  --line:#e1e6e3; --muted:#5b6b63; --danger:#c0392b; --danger-soft:#fdecea;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--paper);color:var(--ink);line-height:1.4;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1280px;margin:0 auto;padding:0 20px}
+
+header{background:linear-gradient(150deg,var(--leaf-dark),var(--leaf));background-image:radial-gradient(ellipse 700px 400px at 15% -10%,rgba(200,149,43,.25),transparent 60%),linear-gradient(150deg,var(--leaf-dark),var(--leaf));color:#fff;padding:26px 0 24px}
+.head-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:16px}
+.logo-badge{background:#fdfcf8;border-radius:14px;padding:9px 14px;box-shadow:0 10px 24px rgba(0,0,0,.22),inset 0 0 0 1px rgba(0,0,0,.03);display:flex;align-items:center}
+.logo-badge img{height:38px;width:auto;display:block}
+.brand h1{font-family:"Manrope",sans-serif;font-size:20px;font-weight:800;letter-spacing:-.2px;margin:10px 0 1px}
+.brand .sub{font-size:12.5px;font-weight:600;color:var(--gold-light)}
+.brand .tagline{margin:2px 0 0;font-size:10.5px;color:rgba(255,255,255,.55);font-weight:500;letter-spacing:.3px}
+.season{text-align:right}
+.season .safra{font-family:"Manrope",sans-serif;font-size:20px;font-weight:800;letter-spacing:.5px}
+.season .lbl{font-size:11px;opacity:.8;text-transform:uppercase;letter-spacing:2px}
+
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 16px;min-width:110px}
+.stat .n{font-family:"Manrope",sans-serif;font-size:23px;font-weight:800;line-height:1}
+.stat .t{font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+
+.tabs{display:flex;gap:4px;margin-top:22px;border-bottom:1px solid rgba(255,255,255,.2)}
+.tab{background:none;border:0;color:rgba(255,255,255,.7);padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;transition:all .15s;font-family:inherit}
+.tab:hover{color:#fff}
+.tab.on{color:#fff;border-bottom-color:var(--gold)}
+
+.controls{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line);padding:14px 0;box-shadow:0 2px 12px rgba(0,0,0,.03)}
+.ctrl-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.search{flex:1;min-width:220px;position:relative}
+.search input{width:100%;padding:11px 14px 11px 40px;border:1.5px solid var(--line);border-radius:10px;font-size:14.5px;background:#fff;color:var(--ink);outline:none;transition:border .15s}
+.search input:focus{border-color:var(--leaf)}
+.search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.4}
+.search input{padding-right:50px}
+.search .mic{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:var(--leaf-soft);color:var(--leaf);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:all .15s}
+.search .mic svg{position:static;transform:none;opacity:1}
+.search .mic:hover{background:var(--leaf);color:#fff}
+.search .mic.ouvindo{background:#c0392b;color:#fff;animation:pulsa 1s infinite}
+@keyframes pulsa{0%{box-shadow:0 0 0 0 rgba(192,57,43,.5)}100%{box-shadow:0 0 0 10px rgba(192,57,43,0)}}
+.icon-btn.mudo{opacity:.45}
+.voz-status{font-size:13px;color:var(--muted);margin-top:10px}
+.voz-status:empty{display:none}
+.voz-status b{color:var(--ink)}
+select{padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;background:#fff;color:var(--ink);outline:none;cursor:pointer;min-width:150px}
+select:focus{border-color:var(--leaf)}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{padding:6px 13px;border-radius:20px;font-size:12.5px;font-weight:600;border:1.5px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;transition:all .15s}
+.chip.on{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+.chip.esp.on{background:var(--gold);border-color:var(--gold)}
+
+main{padding:22px 0 60px}
+.count-line{font-size:13px;color:var(--muted);margin-bottom:16px;font-weight:500}
+.count-line b{color:var(--ink)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;transition:transform .12s,box-shadow .12s}
+.pcard:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(31,74,55,.14),0 2px 8px rgba(200,149,43,.08)}
+.pc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pc-fab{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--leaf);background:var(--leaf-soft);padding:3px 9px;border-radius:6px}
+.pc-fab.jsm{color:var(--gold);background:var(--gold-soft)}
+.pc-name{font-family:"Manrope",sans-serif;font-size:16px;font-weight:700;color:var(--ink);line-height:1.25}
+
+.pc-empresas{display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:10px;border-top:1px dashed var(--line)}
+.pc-empresa-row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.pc-empresa-row b{color:var(--ink);font-weight:700}
+.pc-total-row{display:flex;justify-content:space-between;margin-top:4px;padding-top:6px;border-top:1px solid var(--line)}
+.pc-total-row .lbl{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.pc-total-row .val{font-size:20px;font-weight:800;color:var(--leaf-dark)}
+
+.tbl-wrap{background:#fff;border:1px solid var(--line);border-radius:14px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+thead th{background:var(--leaf-dark);color:#fff;text-align:left;padding:11px 14px;font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;font-weight:700;cursor:pointer;user-select:none;white-space:nowrap}
+thead th:hover{background:var(--leaf)}
+tbody td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:hover{background:var(--leaf-soft)}
+tbody tr:last-child td{border-bottom:0}
+.t-fab{font-weight:700;color:var(--leaf);font-size:11.5px}
+.t-name{font-weight:600}
+.t-qtd{font-weight:800;color:var(--leaf-dark);text-align:right;white-space:nowrap}
+
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty svg{opacity:.3;margin-bottom:12px}
+.empty p{font-size:15px}
+
+.view-toggle{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.view-toggle button{border:0;background:#fff;padding:10px 14px;font-size:13px;cursor:pointer;color:var(--muted);font-weight:600}
+.view-toggle button.on{background:var(--leaf);color:#fff}
+
+.icon-btn{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:0 12px;cursor:pointer;color:var(--muted);display:flex;align-items:center;justify-content:center;transition:all .15s}
+.icon-btn:hover{border-color:var(--leaf);color:var(--leaf)}
+.icon-btn.spinning svg{animation:spin .6s linear}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+.hide-zero{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:600;cursor:pointer;user-select:none;padding:0 4px}
+.hide-zero input{accent-color:var(--leaf);width:15px;height:15px;cursor:pointer}
+
+.zerado{opacity:.5}
+.zerado .pc-total-row .val{color:var(--muted)}
+.badge-zero{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--danger);background:var(--danger-soft);padding:2px 7px;border-radius:5px;margin-left:6px}
+
+.sort-arrow{opacity:.4;font-size:10px;margin-left:4px}
+.sort-arrow.on{opacity:1}
+
+.pc-name mark, .t-name mark{background:var(--gold-soft);color:var(--leaf-dark);padding:0 2px;border-radius:3px;font-weight:800}
+
+.skeleton-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.skel-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;height:118px;position:relative;overflow:hidden}
+.skel-card::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(0,0,0,.04),transparent);animation:shimmer 1.3s infinite}
+@keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+
+footer{border-top:1px solid var(--line);padding:20px 0;text-align:center;font-size:12px;color:var(--muted)}
+
+@media(max-width:640px){
+  .grid{grid-template-columns:1fr}
+  .season{text-align:left}
+  .brand h1{font-size:18px}
+  .tab{padding:10px 13px;font-size:13px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="head-top">
+      <div class="brand">
+        <div class="logo-badge"><img src="logo.png" alt="SETEC agro"></div>
+        <div>
+          <h1>Estoque Mobile</h1>
+          <div class="sub">Setec / JSM</div>
+          <div class="tagline">Consulta Saldo Disponível</div>
+        </div>
+      </div>
+      <div class="season">
+        <div class="safra" id="dataRef">--/--/----</div>
+        <div class="lbl">Atualizado em</div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="n" id="statProdutos">–</div><div class="t">Produtos</div></div>
+      <div class="stat"><div class="n" id="statEmpresas">9</div><div class="t">Empresas</div></div>
+      <div class="stat"><div class="n" id="statTerceiros">–</div><div class="t">Com terceiros</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab on" data-grupo="ALL">Todos</button>
+      <button class="tab" data-grupo="SETEC">SETEC</button>
+      <button class="tab" data-grupo="JSM">JSM</button>
+      <button class="tab" data-grupo="TERCEIROS">Com terceiros</button>
+    </div>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="wrap">
+    <div class="ctrl-row">
+      <div class="search">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="q" type="text" placeholder="Buscar produto...">
+        <button type="button" class="mic" id="btnMic" title="Buscar por voz" aria-label="Buscar por voz">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
+        </button>
+      </div>
+      <select id="empresaSel"><option value="ALL">Todas as empresas</option></select>
+      <label class="hide-zero"><input type="checkbox" id="ocultarZerados"> Ocultar zerados</label>
+      <button class="icon-btn" id="btnRefresh" title="Atualizar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <button class="icon-btn" id="btnFalar" title="Resposta falada: ligada" aria-label="Alternar resposta falada">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+      </button>
+      <div class="view-toggle">
+        <button id="vGrid" class="on">Cards</button>
+        <button id="vTable">Tabela</button>
+      </div>
+    </div>
+    <div class="voz-status" id="vozStatus" aria-live="polite"></div>
+  </div>
+</div>
+
+<main>
+  <div class="wrap">
+    <div class="count-line" id="countLine">Carregando...</div>
+    <div id="content"></div>
+  </div>
+</main>
+
+<footer>Estoque Mobile &middot; Setec / JSM &middot; dados extraídos do Siagri Agribusiness</footer>
+
+<script>
+// ---- Configuração do Supabase ----
+const SUPABASE_URL = "https://wmgudywwvfzzsjjshezv.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtZ3VkeXd3dmZ6enNqanNoZXp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1NTcwMzEsImV4cCI6MjEwMjEzMzAzMX0.c6aeTOpeqOlcHjvZHmXXhya9VsWB-q1SR2oxiMEpO4s";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let disponivel = [];
+let terceiros = [];
+let grupoAtivo = "ALL";
+let view = "grid";
+let ocultarZerados = false;
+let sortCampo = null;
+let sortDir = 1;
+
+const PREFS_KEY = "estoquePrefsSetecJSM";
+
+function salvarPrefs(){
+  try{
+    localStorage.setItem(PREFS_KEY, JSON.stringify({
+      grupoAtivo, view, ocultarZerados,
+      empresa: document.getElementById("empresaSel").value
+    }));
+  }catch(e){ /* localStorage indisponível, ignora */ }
+}
+
+function carregarPrefs(){
+  try{
+    const salvo = localStorage.getItem(PREFS_KEY);
+    if(!salvo) return null;
+    return JSON.parse(salvo);
+  }catch(e){ return null; }
+}
+
+function aplicarPrefsIniciais(){
+  const prefs = carregarPrefs();
+  if(!prefs) return null;
+  if(prefs.grupoAtivo){
+    grupoAtivo = prefs.grupoAtivo;
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("on"));
+    const tabAlvo = document.querySelector(`.tab[data-grupo="${prefs.grupoAtivo}"]`);
+    if(tabAlvo) tabAlvo.classList.add("on");
+  }
+  if(prefs.view){
+    view = prefs.view;
+    document.getElementById("vGrid").classList.toggle("on", view === "grid");
+    document.getElementById("vTable").classList.toggle("on", view === "table");
+  }
+  if(prefs.ocultarZerados){
+    ocultarZerados = true;
+    document.getElementById("ocultarZerados").checked = true;
+  }
+  return prefs;
+}
+
+function skeletonGrid(qtd){
+  let cards = "";
+  for(let i=0;i<qtd;i++) cards += `<div class="skel-card"></div>`;
+  return `<div class="skeleton-grid">${cards}</div>`;
+}
+
+function escaparRegex(s){
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function destacar(texto, termo){
+  if(!termo) return texto;
+  const re = new RegExp(`(${escaparRegex(termo)})`, "ig");
+  return texto.replace(re, "<mark>$1</mark>");
+}
+
+async function carregar(mostrarSkeleton = true){
+  if(mostrarSkeleton){
+    document.getElementById("content").innerHTML = skeletonGrid(6);
+  }
+
+  const { data: d1 } = await sb.from("estoque").select("*");
+  const { data: d2 } = await sb.from("estoque_terceiros").select("*");
+  disponivel = d1 || [];
+  terceiros = d2 || [];
+
+  if(disponivel.length){
+    document.getElementById("dataRef").textContent = formatarDataBR(disponivel[0].data_ref);
+  }
+  document.getElementById("statTerceiros").textContent = terceiros.length;
+
+  const empresaAtual = document.getElementById("empresaSel").value;
+  const empresaPref = window.__empresaPref;
+  const empresas = [...new Set(disponivel.map(r => r.empresa))].sort();
+  const empresaSel = document.getElementById("empresaSel");
+  empresaSel.innerHTML = `<option value="ALL">Todas as empresas</option>`;
+  empresas.forEach(e => {
+    const opt = document.createElement("option");
+    opt.value = e; opt.textContent = e;
+    empresaSel.appendChild(opt);
+  });
+  const alvoEmpresa = empresaPref || empresaAtual;
+  if(empresas.includes(alvoEmpresa)) empresaSel.value = alvoEmpresa;
+  window.__empresaPref = null;
+
+  render();
+}
+
+function nomeBaseProduto(produto){
+  return produto
+    .replace(/\s*-\s*\d{2,4}\s*-\s*\([^)]*\)\s*$/, "")
+    .replace(/\s*-\s*\d{2,4}\s*$/, "")
+    .trim();
+}
+
+function nomeDepositante(nome){
+  if(!nome) return nome;
+  const trimmed = nome.trim();
+  if(trimmed.startsWith("781")) return "JSM DEPOSITO AEROPORTO";
+  return trimmed.replace(/^\d+\s*-\s*/, "");
+}
+
+function agruparPorProduto(lista){
+  const mapa = {};
+  lista.forEach(r => {
+    const chave = nomeBaseProduto(r.produto);
+    if(!mapa[chave]) mapa[chave] = [];
+    mapa[chave].push(r);
+  });
+  return mapa;
+}
+
+function agruparPorEmpresa(regs){
+  const porEmpresa = {};
+  regs.forEach(r => {
+    if(!porEmpresa[r.empresa]) porEmpresa[r.empresa] = 0;
+    porEmpresa[r.empresa] += Number(r.estoque_disponivel);
+  });
+  return porEmpresa;
+}
+
+function render(){
+  const termo = document.getElementById("q").value.trim().toLowerCase();
+  const empresaFiltro = document.getElementById("empresaSel").value;
+
+  if(grupoAtivo === "TERCEIROS"){
+    renderTerceiros(termo);
+    return;
+  }
+
+  let filtrado = disponivel.filter(r => {
+    if(grupoAtivo !== "ALL" && r.grupo !== grupoAtivo) return false;
+    if(empresaFiltro !== "ALL" && r.empresa !== empresaFiltro) return false;
+    if(termo && !casaBusca(r.produto, termo)) return false;
+    return true;
+  });
+
+  const porProdutoTudo = agruparPorProduto(filtrado);
+  let nomes = Object.keys(porProdutoTudo).sort();
+
+  const totais = {};
+  nomes.forEach(nome => {
+    const porEmpresa = agruparPorEmpresa(porProdutoTudo[nome]);
+    totais[nome] = Object.values(porEmpresa).reduce((s,v)=>s+v,0);
+  });
+
+  if(ocultarZerados){
+    nomes = nomes.filter(nome => totais[nome] > 0);
+  }
+
+  const porProduto = {};
+  nomes.forEach(nome => porProduto[nome] = porProdutoTudo[nome]);
+
+  document.getElementById("statProdutos").textContent = nomes.length;
+  document.getElementById("countLine").innerHTML =
+    `Exibindo <b>${nomes.length}</b> produto${nomes.length===1?'':'s'}`;
+
+  const content = document.getElementById("content");
+
+  if(nomes.length === 0){
+    content.innerHTML = `<div class="empty"><p>Nenhum produto encontrado.</p></div>`;
+    return;
+  }
+
+  if(view === "grid"){
+    content.innerHTML = `<div class="grid">` + nomes.map(nome => {
+      const regs = porProduto[nome];
+      const porEmpresa = agruparPorEmpresa(regs);
+      const empresasOrdenadas = Object.keys(porEmpresa).sort();
+      const total = totais[nome];
+      const grupo = regs[0].grupo;
+      const linhas = empresasOrdenadas.map(e =>
+        `<div class="pc-empresa-row"><span>${e}</span><b>${fmt(porEmpresa[e])}</b></div>`
+      ).join("");
+      return `<div class="pcard ${total===0?'zerado':''}">
+        <div class="pc-top">
+          <span class="pc-fab ${grupo==='JSM'?'jsm':''}">${grupo}</span>
+          ${total===0?'<span class="badge-zero">Sem estoque</span>':''}
+        </div>
+        <div class="pc-name">${destacar(nome, termo)}</div>
+        <div class="pc-empresas">
+          ${linhas}
+          <div class="pc-total-row"><span class="lbl">Total</span><span class="val">${fmt(total)}</span></div>
+        </div>
+      </div>`;
+    }).join("") + `</div>`;
+  } else {
+    let linhas = [];
+    nomes.forEach(nome => {
+      const regs = porProduto[nome];
+      const porEmpresa = agruparPorEmpresa(regs);
+      const grupo = regs[0].grupo;
+      Object.keys(porEmpresa).sort().forEach(empresa => {
+        linhas.push({ grupo, produto: nome, empresa, qtd: porEmpresa[empresa] });
+      });
+    });
+
+    linhas = ordenarLinhas(linhas);
+
+    let rows = linhas.map(l => `<tr class="${l.qtd===0?'zerado':''}">
+      <td class="t-fab">${l.grupo}</td>
+      <td class="t-name">${destacar(l.produto, termo)}</td>
+      <td>${l.empresa}</td>
+      <td class="t-qtd">${fmt(l.qtd)}${l.qtd===0?' <span class="badge-zero">0</span>':''}</td>
+    </tr>`).join("");
+
+    content.innerHTML = `<div class="tbl-wrap"><table>
+      <thead><tr>
+        ${cabecalhoOrdenavel("grupo","Grupo")}
+        ${cabecalhoOrdenavel("produto","Produto")}
+        ${cabecalhoOrdenavel("empresa","Empresa")}
+        ${cabecalhoOrdenavel("qtd","Estoque")}
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`;
+
+    document.querySelectorAll("th[data-campo]").forEach(th => {
+      th.addEventListener("click", () => {
+        const campo = th.dataset.campo;
+        if(sortCampo === campo){ sortDir = -sortDir; } else { sortCampo = campo; sortDir = 1; }
+        render();
+      });
+    });
+  }
+}
+
+function cabecalhoOrdenavel(campo, label){
+  const ativo = sortCampo === campo;
+  const seta = ativo ? (sortDir === 1 ? "▲" : "▼") : "▲▼";
+  return `<th data-campo="${campo}">${label} <span class="sort-arrow ${ativo?'on':''}">${seta}</span></th>`;
+}
+
+function ordenarLinhas(linhas){
+  if(!sortCampo) return linhas;
+  return [...linhas].sort((a,b) => {
+    const va = a[sortCampo], vb = b[sortCampo];
+    if(typeof va === "number") return (va - vb) * sortDir;
+    return String(va).localeCompare(String(vb), 'pt-BR') * sortDir;
+  });
+}
+
+function renderTerceiros(termo){
+  const filtrado = terceiros.filter(r => !termo || casaBusca(r.produto, termo));
+
+  const mapa = {};
+  filtrado.forEach(r => {
+    const depositanteExibido = nomeDepositante(r.depositante) || "-";
+    const chave = nomeBaseProduto(r.produto) + "||" + depositanteExibido;
+    if(!mapa[chave]){
+      mapa[chave] = { nome: nomeBaseProduto(r.produto), depositante: depositanteExibido, qtd: 0, unidade: r.unidade || "" };
+    }
+    mapa[chave].qtd += Number(r.estoque_disponivel);
+  });
+
+  let itens = Object.values(mapa);
+  if(ocultarZerados) itens = itens.filter(item => item.qtd > 0);
+
+  document.getElementById("countLine").innerHTML =
+    `Exibindo <b>${itens.length}</b> item${itens.length===1?'':'ns'} armazenados com terceiros`;
+
+  const content = document.getElementById("content");
+  if(itens.length === 0){
+    content.innerHTML = `<div class="empty"><p>Nenhum item encontrado.</p></div>`;
+    return;
+  }
+
+  const linhas = ordenarLinhas(itens.map(item => ({ produto: item.nome, depositante: item.depositante, qtd: item.qtd, unidade: item.unidade })));
+
+  let rows = linhas.map(item => `<tr class="${item.qtd===0?'zerado':''}">
+    <td class="t-name">${destacar(item.produto, termo)}</td>
+    <td>${item.depositante}</td>
+    <td class="t-qtd">${fmt(item.qtd)} ${item.unidade}${item.qtd===0?' <span class="badge-zero">0</span>':''}</td>
+  </tr>`).join("");
+  content.innerHTML = `<div class="tbl-wrap"><table>
+    <thead><tr>
+      ${cabecalhoOrdenavel("produto","Produto")}
+      ${cabecalhoOrdenavel("depositante","Depositante")}
+      ${cabecalhoOrdenavel("qtd","Quantidade")}
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+
+  document.querySelectorAll("th[data-campo]").forEach(th => {
+    th.addEventListener("click", () => {
+      const campo = th.dataset.campo;
+      if(sortCampo === campo){ sortDir = -sortDir; } else { sortCampo = campo; sortDir = 1; }
+      render();
+    });
+  });
+}
+
+function fmt(n){
+  return Number(n).toLocaleString('pt-BR', {maximumFractionDigits:0});
+}
+
+function formatarDataBR(isoDate){
+  if(!isoDate) return '--/--/----';
+  const partes = isoDate.split('-');
+  if(partes.length !== 3) return '--/--/----';
+  const [ano, mes, dia] = partes;
+  return `${dia}/${mes}/${ano}`;
+}
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("on"));
+    btn.classList.add("on");
+    grupoAtivo = btn.dataset.grupo;
+    salvarPrefs();
+    render();
+  });
+});
+document.getElementById("q").addEventListener("input", render);
+document.getElementById("empresaSel").addEventListener("change", () => { salvarPrefs(); render(); });
+document.getElementById("ocultarZerados").addEventListener("change", (e) => {
+  ocultarZerados = e.target.checked;
+  salvarPrefs();
+  render();
+});
+document.getElementById("btnRefresh").addEventListener("click", async () => {
+  const btn = document.getElementById("btnRefresh");
+  btn.classList.add("spinning");
+  await carregar();
+  btn.classList.remove("spinning");
+});
+document.getElementById("vGrid").addEventListener("click", () => { view="grid"; document.getElementById("vGrid").classList.add("on"); document.getElementById("vTable").classList.remove("on"); salvarPrefs(); render(); });
+document.getElementById("vTable").addEventListener("click", () => { view="table"; document.getElementById("vTable").classList.add("on"); document.getElementById("vGrid").classList.remove("on"); salvarPrefs(); render(); });
+
+
+// ================= BUSCA E RESPOSTA POR VOZ =================
+const semAcento = s => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// todas as palavras digitadas precisam aparecer no nome, sem importar acento nem ordem
+function casaBusca(produto, termo){
+  const palavras = semAcento(termo).split(/\s+/).filter(Boolean);
+  if(!palavras.length) return true;
+  const p = semAcento(produto);
+  return palavras.every(w => p.includes(w));
+}
+
+const VOZ_PREF_KEY = "estoqueVozFalar";
+let vozFalar = true;
+try{ vozFalar = localStorage.getItem(VOZ_PREF_KEY) !== "0"; }catch(e){}
+
+// palavras de comando que não fazem parte do nome do produto
+const VOZ_IGNORAR = new Set(("saldo estoque estoques de do da dos das o a os as um uma quanto quantos quantas qual quais " +
+  "tem tenho temos ha existe disponivel disponiveis produto produtos na no nas nos em para por me mostre mostrar mostra " +
+  "diga ver consultar consulta buscar busca procure procurar empresa empresas filial loja unidade e que ainda todas todos com").split(" "));
+const VOZ_CIDADES = ["nova ponte", "uberlandia", "araguari", "capinopolis", "aeroporto", "deposito"];
+
+function interpretarVoz(texto){
+  let t = " " + semAcento(texto).replace(/[.,!?;:]/g, " ") + " ";
+  const marcas = [];
+  if(/\s(j\.?\s?s\.?\s?m|jota esse eme)\s/.test(t)){ marcas.push("jsm"); t = t.replace(/\s(j\.?\s?s\.?\s?m|jota esse eme)\s/g, " "); }
+  if(/\s(setec|setek|sete c|setic)\s/.test(t)){ marcas.push("setec"); t = t.replace(/\s(setec|setek|sete c|setic)\s/g, " "); }
+  const cidades = VOZ_CIDADES.filter(c => t.includes(c));
+  cidades.forEach(c => { t = t.split(c).join(" "); });
+  const termo = t.split(/\s+/).filter(w => w && !VOZ_IGNORAR.has(w)).join(" ");
+
+  const opcoes = [...document.getElementById("empresaSel").options].filter(o => o.value !== "ALL");
+  let candidatas = [];
+  if(marcas.length || cidades.length){
+    candidatas = opcoes.filter(o => {
+      const n = semAcento(o.value);
+      return cidades.every(c => n.includes(c)) && marcas.every(m => n.includes(m));
+    });
+  }
+  return { termo, candidatas, marcas, cidades };
+}
+
+function falaNome(nome){
+  return String(nome)
+    .replace(/\(([^)]*)\)/g, " $1 ")
+    .replace(/(\d)\s*x\s*(\d)/gi, "$1 por $2")
+    .replace(/(\d+)\s*(lt|l)\b/gi, (m, n) => n === "1" ? "1 litro" : `${n} litros`)
+    .replace(/(\d+)\s*kg\b/gi, "$1 quilos")
+    .replace(/(\d+)\s*ml\b/gi, "$1 mililitros")
+    .replace(/\s+/g, " ").trim();
+}
+const falaEmpresa = e => String(e).replace(/^\d+\s*-?\s*/, "").trim();
+const falaNum = n => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+
+function resumoFalado(termo, candidatas){
+  const lista = disponivel.filter(r =>
+    (!candidatas.length || candidatas.some(c => c.value === r.empresa)) && casaBusca(r.produto, termo));
+  const mapa = agruparPorProduto(lista);
+  const nomes = Object.keys(mapa).sort();
+  if(!nomes.length) return `Não encontrei nenhum produto com ${termo}.`;
+
+  const info = nomes.map(n => {
+    const por = agruparPorEmpresa(mapa[n]);
+    return { nome: n, por, total: Object.values(por).reduce((a, b) => a + b, 0) };
+  });
+
+  if(info.length === 1){
+    const p = info[0];
+    const nomeFalado = falaNome(p.nome);
+    if(candidatas.length === 1){
+      return p.total > 0
+        ? `${nomeFalado}, em ${falaEmpresa(candidatas[0].value)}: ${falaNum(p.total)}.`
+        : `${nomeFalado}, em ${falaEmpresa(candidatas[0].value)}: sem estoque.`;
+    }
+    const comEstoque = Object.keys(p.por).sort().filter(e => p.por[e] > 0);
+    if(!comEstoque.length) return `${nomeFalado}: sem estoque${candidatas.length ? " nessas empresas" : ""}.`;
+    const partes = comEstoque.slice(0, 4).map(e => `${falaEmpresa(e)}, ${falaNum(p.por[e])}`);
+    const resto = comEstoque.length > 4 ? ` E mais ${comEstoque.length - 4} empresas na tela.` : "";
+    // com mais de uma empresa citada, a tela mostra todas: a voz lê só as quantidades por empresa, sem total
+    if(candidatas.length > 1) return `${nomeFalado}: ${partes.join("; ")}.${resto}`;
+    return `${nomeFalado}: total ${falaNum(p.total)}. ${partes.join("; ")}.${resto}`;
+  }
+
+  const frases = info.slice(0, 3).map(p => `${falaNome(p.nome)}, ${p.total > 0 ? falaNum(p.total) : "sem estoque"}`);
+  const cab = `Encontrei ${info.length} produtos.`;
+  const resto = info.length > 3 ? " O restante está na tela." : "";
+  return `${cab} ${info.length > 3 ? "Os primeiros são" : ""} ${frases.join("; ")}.${resto}`.replace(/\s+/g, " ");
+}
+
+function falar(texto){
+  if(!vozFalar || !("speechSynthesis" in window)) return;
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = "pt-BR";
+    const v = speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang));
+    if(v) u.voice = v;
+    speechSynthesis.speak(u);
+  }catch(e){ /* sem voz no aparelho: segue só com a tela */ }
+}
+
+// iPhone só deixa falar depois de um toque do usuário: "destrava" no toque do microfone
+function desbloquearVoz(){
+  if(!vozFalar || !("speechSynthesis" in window)) return;
+  try{ const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }catch(e){}
+}
+
+function mostrarStatus(texto, negrito){
+  const el = document.getElementById("vozStatus");
+  el.textContent = "";
+  if(negrito){
+    el.appendChild(document.createTextNode(texto + " "));
+    const b = document.createElement("b"); b.textContent = negrito; el.appendChild(b);
+  } else {
+    el.textContent = texto;
+  }
+}
+
+function executarVoz(texto){
+  const { termo, candidatas } = interpretarVoz(texto);
+  if(grupoAtivo !== "ALL") document.querySelector('.tab[data-grupo="ALL"]').click();
+  const sel = document.getElementById("empresaSel");
+  sel.value = candidatas.length === 1 ? candidatas[0].value : "ALL";
+  document.getElementById("q").value = termo;
+  salvarPrefs();
+  render();
+
+  const empTxt = candidatas.length === 1 ? falaEmpresa(candidatas[0].value)
+    : candidatas.length > 1 ? candidatas.map(c => falaEmpresa(c.value)).join(" e ")
+    : "todas";
+  mostrarStatus(`Entendi: “${texto}” →`, `produto: ${termo || "—"} · empresa: ${empTxt}`);
+
+  if(!termo){
+    falar(candidatas.length ? `Filtrei por ${empTxt}. Diga o nome de um produto.` : "Não entendi o produto. Tente de novo.");
+    return;
+  }
+  falar(resumoFalado(termo, candidatas));
+}
+
+(function iniciarVoz(){
+  const btn = document.getElementById("btnMic");
+  const btnFalar = document.getElementById("btnFalar");
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function pintarFalar(){
+    btnFalar.classList.toggle("mudo", !vozFalar);
+    btnFalar.title = vozFalar ? "Resposta falada: ligada" : "Resposta falada: desligada";
+  }
+  pintarFalar();
+  btnFalar.addEventListener("click", () => {
+    vozFalar = !vozFalar;
+    try{ localStorage.setItem(VOZ_PREF_KEY, vozFalar ? "1" : "0"); }catch(e){}
+    if(!vozFalar && "speechSynthesis" in window) speechSynthesis.cancel();
+    pintarFalar();
+    mostrarStatus(vozFalar ? "Resposta falada ligada." : "Resposta falada desligada.");
+  });
+
+  if(!SR){
+    btn.style.display = "none";
+    mostrarStatus("Este navegador não tem busca por voz. Use o microfone do teclado do celular no campo de busca.");
+    return;
+  }
+
+  let rec = null, ouvindo = false;
+  const erros = {
+    "not-allowed": "Permita o uso do microfone no navegador para usar a voz.",
+    "service-not-allowed": "Permita o uso do microfone no navegador para usar a voz.",
+    "no-speech": "Não ouvi nada. Toque no microfone e fale de novo.",
+    "audio-capture": "Não encontrei o microfone neste aparelho.",
+    "network": "Sem conexão para reconhecer a voz."
+  };
+
+  btn.addEventListener("click", () => {
+    if(ouvindo && rec){ rec.stop(); return; }
+    desbloquearVoz();
+    try{
+      rec = new SR();
+      rec.lang = "pt-BR";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.continuous = false;
+      rec.onstart = () => { ouvindo = true; btn.classList.add("ouvindo"); mostrarStatus("Ouvindo... fale agora."); };
+      rec.onresult = (e) => { executarVoz(e.results[0][0].transcript); };
+      rec.onerror = (e) => { mostrarStatus(erros[e.error] || "Não consegui entender. Tente de novo."); };
+      rec.onend = () => { ouvindo = false; btn.classList.remove("ouvindo"); };
+      rec.start();
+    }catch(e){
+      mostrarStatus("Não consegui iniciar o microfone. Tente de novo.");
+    }
+  });
+})();
+
+const prefsIniciais = aplicarPrefsIniciais();
+if(prefsIniciais && prefsIniciais.empresa) window.__empresaPref = prefsIniciais.empresa;
+
+carregar();
+
+setInterval(() => carregar(false), 3 * 60 * 1000);
+</script>
+</body>
+</html>
