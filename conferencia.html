@@ -587,7 +587,7 @@ function nomeBaseProduto(produto){
   let mudou = true;
   while (mudou){
     mudou = false;
-    const a = d.replace(/\s*-\s*\([^)]*\)\s*$/, '');
+    const a = d.replace(/\s*-\s*\((?!\s*BAG\s*\))[^)]*\)\s*$/i, ''); // mantém (BAG)
     const b = a.replace(/\s*-\s*(?:BART-\s*)?\d{2,4}\s*$/i, '');
     if (b !== d){ d = b; mudou = true; }
   }
@@ -1400,7 +1400,7 @@ function atNomeSemCodigo(produto){
   let mudou = true;
   while (mudou){
     mudou = false;
-    const a = d.replace(/\s*-\s*\([^)]*\)\s*$/, '');
+    const a = d.replace(/\s*-\s*\((?!\s*BAG\s*\))[^)]*\)\s*$/i, ''); // mantém (BAG)
     const b = a.replace(/\s*-\s*(?:BART-\s*)?\d{2,4}\s*$/i, '');
     if (b !== d){ d = b; mudou = true; }
   }
