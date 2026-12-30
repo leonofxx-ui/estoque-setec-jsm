@@ -481,7 +481,7 @@ async function parsePdf(arrayBuffer){
 }
 
 // --- mesclagem de nomes (CST/BART) ---
-const PAT_PAREN_FINAL = /\s*-\s*\([^)]*\)\s*$/;
+const PAT_PAREN_FINAL = /\s*-\s*\((?!\s*BAG\s*\))[^)]*\)\s*$/i; // mantém (BAG): é outra embalagem/unidade
 const PAT_CST_FINAL = /\s*-\s*(?:BART-\s*)?\d{2,4}\s*$/i;
 
 function nomeBaseProduto(descricao){
